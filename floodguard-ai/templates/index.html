@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FloodGuard AI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3C11 10 7 14.5 7 19a9 9 0 0 0 18 0c0-4.5-4-9-9-16z' fill='%23338ced'/%3E%3C/svg%3E">
+  <script>
+    // apply the saved theme and language before first paint to avoid a flash
+    document.documentElement.dataset.theme = localStorage.getItem("fg-theme") ||
+      (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    document.documentElement.lang = localStorage.getItem("fg-lang") || "en";
+  </script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v={{ version }}">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='i18n.js') }}?v={{ version }}" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}?v={{ version }}" defer></script>
+  <script src="{{ url_for('static', filename='admin.js') }}?v={{ version }}" defer></script>
+  <script src="{{ url_for('static', filename='zones.js') }}?v={{ version }}" defer></script>
+  <script src="{{ url_for('static', filename='ml.js') }}?v={{ version }}" defer></script>
+  <script src="{{ url_for('static', filename='relief.js') }}?v={{ version }}" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M16 3C11 10 7 14.5 7 19a9 9 0 0 0 18 0c0-4.5-4-9-9-16z" fill="currentColor"/>
+      <path d="M11.5 20.5c1.5 1.2 3 1.2 4.5 0s3-1.2 4.5 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    </svg>
+    <span>FloodGuard <b>AI</b></span>
+  </div>
+
+  <div class="search" role="search">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="search" autocomplete="off" spellcheck="false" data-role-min="operator"
+           data-i18n-placeholder="search.placeholder"
+           placeholder="Search a city, town or village to watch…" aria-label="Search places">
+    <kbd>/</kbd>
+    <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+  </div>
+
+  <div class="top-actions">
+    <span id="monitor-pill" class="pill" title="Background monitor">
+      <span class="dot"></span><span id="monitor-text">Connecting…</span>
+    </span>
+    <select id="lang-select" class="lang-select" aria-label="Language" title="Language">
+      <option value="en">EN</option>
+      <option value="hi">हिन्दी</option>
+      <option value="ta">தமிழ்</option>
+    </select>
+    <button id="sos-btn" class="sos-top-btn" title="SOS requests" aria-label="SOS requests">
+      <span>SOS</span><span id="sos-badge" class="badge" hidden>0</span>
+    </button>
+    <button id="emergency-btn" class="icon-btn" data-role-min="operator" title="Emergency alerts" aria-label="Emergency alerts">
+      <svg viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+    </button>
+    <button id="refresh-btn" class="icon-btn" data-role-min="operator" title="Re-check all places now" aria-label="Refresh all">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+    <button id="theme-btn" class="icon-btn" title="Toggle light / dark" aria-label="Toggle theme">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+    <button id="alerts-toggle" class="icon-btn" title="Alerts" aria-label="Alerts">
+      <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+      <span id="alert-badge" class="badge" hidden>0</span>
+    </button>
+    <button id="settings-btn" class="icon-btn" data-role-min="admin" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+    <div class="user-menu">
+      <button id="user-btn" class="user-btn" aria-haspopup="menu" aria-expanded="false">
+        <span id="user-avatar" class="avatar">?</span>
+      </button>
+      <div id="user-dropdown" class="dropdown" role="menu" hidden>
+        <div class="dropdown-head">
+          <div id="user-name" class="u-name">–</div>
+          <div id="user-role" class="muted small">–</div>
+        </div>
+        <button role="menuitem" data-action="password" data-i18n="menu.password">Change password</button>
+        <button role="menuitem" data-action="zones" data-i18n="menu.zones">Zones &amp; shelters</button>
+        <button role="menuitem" data-action="camps" data-i18n="menu.camps">Relief camps &amp; supplies</button>
+        <button role="menuitem" data-action="publicSos" data-i18n="menu.publicSos">Public SOS page</button>
+        <hr data-role-min="admin">
+        <button role="menuitem" data-action="users" data-role-min="admin" data-i18n="menu.users">Users</button>
+        <button role="menuitem" data-action="audit" data-role-min="admin" data-i18n="menu.audit">Audit log</button>
+        <button role="menuitem" data-action="health" data-role-min="admin" data-i18n="menu.health">System health</button>
+        <hr>
+        <button role="menuitem" data-action="logout" class="danger" data-i18n="menu.logout">Sign out</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- ============ Watchlist ============ -->
+  <aside class="sidebar">
+    <div class="side-head">
+      <h2 data-i18n="watchlist.title">Watchlist</h2>
+      <div class="seg" role="tablist" aria-label="Sort watchlist">
+        <button class="on" data-sort="risk" data-i18n="watchlist.sortRisk">Risk</button><button data-sort="name">A–Z</button>
+      </div>
+    </div>
+    <div id="watchlist" class="watchlist"></div>
+
+    <div class="side-section">
+      <h3 data-i18n="legend.title">Risk scale</h3>
+      <ul class="legend">
+        <li><span class="chip low" data-i18n="level.low">Low</span><span>0–24</span></li>
+        <li><span class="chip moderate" data-i18n="level.moderate">Moderate</span><span>25–49</span></li>
+        <li><span class="chip high" data-i18n="level.high">High</span><span>50–74</span></li>
+        <li><span class="chip severe" data-i18n="level.severe">Severe</span><span>75–100</span></li>
+      </ul>
+    </div>
+    <div class="side-foot">
+      <span data-i18n="footer.data">Weather &amp; river data:</span>
+      <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> ·
+      <a href="https://www.globalfloods.eu" target="_blank" rel="noopener">GloFAS</a><br>
+      FloodGuard AI v{{ version }}. <span data-i18n="footer.disclaimer">Not an official warning service.</span>
+    </div>
+  </aside>
+
+  <!-- ============ Main ============ -->
+  <main id="main" class="main">
+    <div id="emergency-banner" class="emergency-banner" hidden></div>
+    <section id="empty-state" class="empty" hidden>
+      <svg viewBox="0 0 32 32" class="empty-mark" aria-hidden="true"><path d="M16 3C11 10 7 14.5 7 19a9 9 0 0 0 18 0c0-4.5-4-9-9-16z" fill="currentColor"/></svg>
+      <h1 data-i18n="empty.title">Watch a place for flood risk</h1>
+      <p data-i18n="empty.body">FloodGuard AI combines rain forecasts, soil moisture, river discharge and terrain into one
+         explained risk score, and alerts you before it gets serious.</p>
+      <p class="muted" data-i18n="empty.hint">Search for a place above, click anywhere on a map, or start with one of these:</p>
+      <div id="suggestions" class="suggestions"></div>
+    </section>
+
+    <section id="dashboard" class="dashboard" hidden>
+      <div class="loc-head">
+        <div>
+          <h1 id="loc-name">–</h1>
+          <p id="loc-meta" class="muted">–</p>
+        </div>
+        <div class="loc-actions">
+          <button id="reload-btn" class="btn ghost">
+            <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span data-i18n="action.refresh">Refresh</span>
+          </button>
+          <div class="split">
+            <a id="pdf-btn" class="btn ghost" href="#" download>
+              <svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h4"/></svg><span data-i18n="action.pdf">PDF report</span>
+            </a>
+            <a id="report-btn" class="btn ghost" href="#" download title="CSV data">CSV</a>
+          </div>
+          <a id="print-btn" class="btn ghost" href="#" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span data-i18n="action.print">Evacuation sheet</span>
+          </a>
+          <button id="remove-btn" class="btn ghost danger" data-role-min="operator">
+            <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg><span data-i18n="action.remove">Remove</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid hero">
+        <article class="card risk-card" aria-live="polite">
+          <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 200 116" role="img" aria-labelledby="gauge-label">
+              <path class="gauge-track" d="M20 100 A80 80 0 0 1 180 100" pathLength="100"/>
+              <path id="gauge-value" class="gauge-value" d="M20 100 A80 80 0 0 1 180 100" pathLength="100"
+                    stroke-dasharray="0 100"/>
+              <text id="gauge-score" x="100" y="88" text-anchor="middle" class="gauge-score">–</text>
+              <text id="gauge-cap" x="100" y="108" text-anchor="middle" class="gauge-cap">risk score / 100</text>
+            </svg>
+            <span id="gauge-label" class="sr-only">Risk score</span>
+          </div>
+          <div class="risk-text">
+            <div class="risk-row">
+              <span id="risk-chip" class="chip big">–</span>
+              <span id="confidence" class="pill subtle" title="How much the data agree">–</span>
+            </div>
+            <p id="headline" class="headline">–</p>
+            <p id="zone-note" class="zone-note small" hidden></p>
+            <p id="updated" class="muted small">–</p>
+          </div>
+        </article>
+
+        <article class="card factors-card">
+          <div class="card-head">
+            <h3 data-i18n="card.why">Why this score</h3>
+            <span class="muted small" data-i18n="card.whyHint">Points each driver adds</span>
+          </div>
+          <ul id="factors" class="factors"></ul>
+        </article>
+
+        <article class="card map-card">
+          <div id="map" class="map" aria-label="Map of watched places"></div>
+          <div class="map-toolbar">
+            <label class="map-toggle"><input type="checkbox" id="layer-zones" checked><span data-i18n="map.zones">Zones</span></label>
+            <label class="map-toggle"><input type="checkbox" id="layer-shelters" checked><span data-i18n="map.shelters">Shelters</span></label>
+            <button id="draw-zone-btn" class="map-btn" data-role-min="operator" data-i18n="map.drawZone">Draw zone</button>
+            <button id="add-shelter-btn" class="map-btn" data-role-min="operator" data-i18n="map.addShelter">Add shelter</button>
+            <label class="map-toggle"><input type="checkbox" id="layer-sos" checked><span>SOS</span></label>
+            <button id="locate-camp-btn" class="map-btn primary" data-i18n="map.locateCamp">Locate camp</button>
+          </div>
+          <div id="draw-banner" class="draw-banner" hidden>
+            <span id="draw-text" data-i18n="map.drawHint">Click the map to add corners. Finish when done.</span>
+            <button id="draw-undo" class="map-btn" data-i18n="map.undo">Undo</button>
+            <button id="draw-finish" class="map-btn primary" data-i18n="map.finish">Finish</button>
+            <button id="draw-cancel" class="map-btn" data-i18n="map.cancel">Cancel</button>
+          </div>
+          <div class="map-hint" id="map-hint" data-i18n="map.hint">Click the map to check any spot</div>
+        </article>
+      </div>
+
+      <div id="kpis" class="kpis"></div>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 data-i18n="card.outlook">7-day flood outlook</h3>
+          <span class="muted small" data-i18n="card.outlookHint">Daily risk, rain and chance of rain</span>
+        </div>
+        <div id="timeline" class="timeline"></div>
+      </article>
+
+      <div class="grid two">
+        <article class="card">
+          <div class="card-head">
+            <h3 id="rain-title">Daily rainfall (mm)</h3>
+            <div class="seg" role="tablist" aria-label="Rainfall view">
+              <button class="on" data-rain="daily" data-i18n="rain.days14">14 days</button><button data-rain="hourly" data-i18n="rain.next72">Next 72 h</button>
+            </div>
+          </div>
+          <div class="chart-box"><canvas id="rain-chart" aria-label="Rainfall chart" role="img"></canvas></div>
+          <p class="muted small" id="rain-note">Past 7 days are measured, the rest is forecast.</p>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <h3 data-i18n="card.river">River discharge (m³/s)</h3>
+            <span id="river-badge" class="pill subtle" hidden></span>
+          </div>
+          <div class="chart-box"><canvas id="river-chart" aria-label="River discharge chart" role="img"></canvas></div>
+          <p class="muted small" id="river-note"></p>
+        </article>
+      </div>
+
+      <div class="grid two">
+        <article class="card ml-card">
+          <div class="card-head">
+            <h3><svg class="spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span data-i18n="ml.title">AI river model</span></h3>
+            <div class="row-tight">
+              <button id="ml-delete" class="btn ghost small danger" data-role-min="admin" hidden data-i18n="ml.delete">Delete</button>
+              <button id="ml-train" class="btn ghost small" data-role-min="operator" data-i18n="ml.train">Train model</button>
+            </div>
+          </div>
+          <div id="ml-body" class="ml-body"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3 data-i18n="shelters.title">Nearest relief camps</h3>
+            <div class="row-tight">
+              <button id="camps-overview" class="btn ghost small" data-i18n="camps.supplies">Supplies</button>
+              <button id="shelter-manage" class="btn ghost small" data-i18n="shelters.manage">Manage</button>
+            </div>
+          </div>
+          <ul id="shelter-list" class="shelter-list"></ul>
+        </article>
+      </div>
+
+      <div class="grid three">
+        <article class="card briefing-card">
+          <div class="card-head">
+            <h3><svg class="spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg><span data-i18n="card.briefing">AI briefing</span></h3>
+            <button id="briefing-btn" class="btn ghost small" data-i18n="action.regenerate">Regenerate</button>
+          </div>
+          <p id="briefing" class="briefing">–</p>
+          <p id="briefing-source" class="muted small"></p>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3 data-i18n="card.whatif">What-if simulator</h3>
+            <span class="muted small" data-i18n="card.whatifHint">Add rain on top of today's forecast</span>
+          </div>
+          <label class="slider-label" for="sim-range"><span data-i18n="sim.extra">Extra rain today:</span> <b id="sim-value">0 mm</b></label>
+          <input id="sim-range" type="range" min="0" max="300" step="10" value="0">
+          <div class="sim-scale"><span>0</span><span>64.5</span><span>115.6</span><span>204.5+</span></div>
+          <div id="sim-result" class="sim-result" data-i18n="sim.hint">Move the slider to see how the risk would change.</div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h3 data-i18n="card.actions">What to do now</h3></div>
+          <ol id="actions" class="actions"></ol>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 data-i18n="card.history">Risk history</h3>
+          <div class="seg" role="tablist" aria-label="History range">
+            <button data-days="7">7 d</button><button class="on" data-days="30">30 d</button><button data-days="90">90 d</button>
+          </div>
+        </div>
+        <div class="chart-box short"><canvas id="history-chart" aria-label="Risk history chart" role="img"></canvas></div>
+        <p id="history-note" class="muted small"></p>
+      </article>
+    </section>
+  </main>
+
+  <!-- ============ Alerts ============ -->
+  <aside id="alerts-panel" class="alerts-panel">
+    <div class="side-head">
+      <h2 data-i18n="alerts.title">Alerts</h2>
+      <div class="alerts-actions">
+        <button id="ack-all" class="btn ghost small" data-role-min="operator" data-i18n="alerts.markAll">Mark all read</button>
+        <a class="btn ghost small" href="/api/alerts.csv" download>CSV</a>
+      </div>
+    </div>
+    <div id="telegram-card" class="telegram-card"></div>
+    <div id="alerts" class="alerts"></div>
+  </aside>
+</div>
+
+<!-- ============ Settings (admin) ============ -->
+<dialog id="settings-dialog" class="dialog wide">
+  <form id="settings-form" method="dialog">
+    <header class="dialog-head">
+      <h2 data-i18n="settings.title">Settings</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="on" data-tab="monitoring" data-i18n="settings.tabMonitoring">Monitoring</button>
+      <button type="button" data-tab="telegram">Telegram</button>
+      <button type="button" data-tab="email" data-i18n="settings.tabEmail">Email</button>
+      <button type="button" data-tab="sms">SMS</button>
+      <button type="button" data-tab="ai" data-i18n="settings.tabAI">AI</button>
+      <button type="button" data-tab="backup" data-i18n="settings.tabBackup">Backup</button>
+    </nav>
+
+    <div class="tab-panels">
+      <fieldset data-panel="monitoring">
+        <label>Re-check every
+          <select name="refresh_minutes">
+            <option value="15">15 minutes</option><option value="30">30 minutes</option>
+            <option value="60">1 hour</option><option value="180">3 hours</option>
+          </select>
+        </label>
+        <label>Alert from
+          <select name="alert_min_level">
+            <option value="moderate">Moderate risk</option><option value="high">High risk</option>
+            <option value="severe">Severe risk only</option>
+          </select>
+        </label>
+        <label>Repeat an unchanged alert after
+          <select name="alert_cooldown_hours">
+            <option value="3">3 hours</option><option value="6">6 hours</option>
+            <option value="12">12 hours</option><option value="24">24 hours</option>
+          </select>
+        </label>
+        <label class="check"><input name="use_zones" type="checkbox"> Let mapped flood zones adjust the risk score</label>
+        <label class="check"><input name="use_ml_forecast" type="checkbox"> Show the AI river model forecast</label>
+        <label class="check"><input name="public_sos_enabled" type="checkbox"> Public SOS page (/sos): anyone can find camps and send SOS without an account</label>
+      </fieldset>
+
+      <fieldset data-panel="telegram" hidden>
+        <p class="muted small">Create a bot with <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>
+          (<code>/newbot</code>), paste its token here, then open the bot and press <b>Start</b>.</p>
+        <label>Bot token
+          <input name="telegram_bot_token" type="password" autocomplete="off" placeholder="Leave empty to keep the current token">
+        </label>
+        <div class="row">
+          <span id="tg-status" class="muted small"></span>
+          <button type="button" class="btn ghost small" data-test="telegram">Send test</button>
+          <button type="button" class="btn ghost small danger" data-clear="telegram_bot_token">Remove token</button>
+        </div>
+      </fieldset>
+
+      <fieldset data-panel="email" hidden>
+        <label class="check"><input name="email_enabled" type="checkbox"> Send alerts by email</label>
+        <div class="row two">
+          <label>SMTP server <input name="smtp_host" type="text" placeholder="smtp.gmail.com"></label>
+          <label>Port <input name="smtp_port" type="number" min="1" max="65535"></label>
+        </div>
+        <div class="row two">
+          <label>Security
+            <select name="smtp_security"><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">None</option></select>
+          </label>
+          <label>Sender address <input name="smtp_from" type="email" placeholder="alerts@example.org"></label>
+        </div>
+        <div class="row two">
+          <label>User name <input name="smtp_user" type="text" autocomplete="off"></label>
+          <label>Password <input name="smtp_password" type="password" autocomplete="new-password" placeholder="Leave empty to keep"></label>
+        </div>
+        <label>Recipients (comma-separated) <input name="smtp_to" type="text" placeholder="control-room@example.org, sdo@example.org"></label>
+        <p class="muted small">For Gmail, turn on 2-step verification and use an <b>App password</b>.</p>
+        <div class="row">
+          <span id="email-status" class="muted small"></span>
+          <button type="button" class="btn ghost small" data-test="email">Send test</button>
+          <button type="button" class="btn ghost small danger" data-clear="smtp_password">Remove password</button>
+        </div>
+      </fieldset>
+
+      <fieldset data-panel="sms" hidden>
+        <label class="check"><input name="sms_enabled" type="checkbox"> Send alerts by SMS (Twilio)</label>
+        <div class="row two">
+          <label>Account SID <input name="twilio_sid" type="text" autocomplete="off" placeholder="AC…"></label>
+          <label>Auth token <input name="twilio_token" type="password" autocomplete="new-password" placeholder="Leave empty to keep"></label>
+        </div>
+        <label>Sender number <input name="twilio_from" type="text" placeholder="+14155550100"></label>
+        <label>Recipients (comma-separated) <input name="sms_to" type="text" placeholder="+919876500000, +919876511111"></label>
+        <p class="muted small">SMS messages are charged by Twilio. In India, sending to local numbers needs DLT registration.</p>
+        <div class="row">
+          <span id="sms-status" class="muted small"></span>
+          <button type="button" class="btn ghost small" data-test="sms">Send test</button>
+          <button type="button" class="btn ghost small danger" data-clear="twilio_token">Remove token</button>
+        </div>
+      </fieldset>
+
+      <fieldset data-panel="ai" hidden>
+        <label class="check"><input name="use_ai_briefing" type="checkbox"> Use a local AI model (Ollama) for briefings</label>
+        <div class="row two">
+          <label>Ollama URL <input name="ollama_url" type="url"></label>
+          <label>Model <input name="ollama_model" type="text"></label>
+        </div>
+        <p class="muted small">Without Ollama, FloodGuard writes the briefing itself. Briefings follow the language you pick in the top bar.</p>
+      </fieldset>
+
+      <fieldset data-panel="backup" hidden>
+        <p class="muted small">Download a copy of the database (watchlist, history, alerts, users, zones, shelters), the settings
+          and the trained river models. Passwords and tokens are not included.</p>
+        <div class="row"><a class="btn" href="/api/admin/backup" download>Download backup (.zip)</a></div>
+      </fieldset>
+    </div>
+
+    <p id="settings-error" class="form-error" hidden></p>
+    <footer class="dialog-foot">
+      <button type="button" class="btn ghost" data-close data-i18n="action.cancel">Cancel</button>
+      <button type="submit" class="btn primary" data-i18n="action.save">Save</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ Change password ============ -->
+<dialog id="password-dialog" class="dialog">
+  <form id="password-form" method="dialog">
+    <header class="dialog-head">
+      <h2 data-i18n="menu.password">Change password</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <fieldset>
+      <label>Current password <input name="old_password" type="password" autocomplete="current-password" required></label>
+      <label>New password <input name="new_password" type="password" autocomplete="new-password" required minlength="8"></label>
+      <label>Repeat new password <input name="confirm" type="password" autocomplete="new-password" required></label>
+      <p class="muted small">At least 8 characters, with a letter and a number. Other browsers signed in as you will be signed out.</p>
+    </fieldset>
+    <p class="form-error" hidden></p>
+    <footer class="dialog-foot">
+      <button type="button" class="btn ghost" data-close data-i18n="action.cancel">Cancel</button>
+      <button type="submit" class="btn primary" data-i18n="action.save">Save</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ Users (admin) ============ -->
+<dialog id="users-dialog" class="dialog wide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head">
+      <h2 data-i18n="menu.users">Users</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div class="dialog-scroll">
+      <table class="table">
+        <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+        <tbody id="users-table"></tbody>
+      </table>
+      <form id="user-add-form" class="inline-form">
+        <h3>Add a person</h3>
+        <div class="row three">
+          <label>User name <input name="username" required minlength="3" maxlength="32" autocomplete="off"></label>
+          <label>Temporary password <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+          <label>Role
+            <select name="role">
+              <option value="viewer">Viewer: can look</option>
+              <option value="operator">Operator: manages places, zones, alerts</option>
+              <option value="admin">Administrator: everything</option>
+            </select>
+          </label>
+        </div>
+        <p class="form-error" hidden></p>
+        <div class="row"><button class="btn primary" type="submit">Add user</button></div>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ Audit log (admin) ============ -->
+<dialog id="audit-dialog" class="dialog wide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head">
+      <h2 data-i18n="menu.audit">Audit log</h2>
+      <div class="row-tight">
+        <input id="audit-filter" class="input-sm" type="search" placeholder="Filter…" aria-label="Filter audit log">
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </header>
+    <div class="dialog-scroll">
+      <table class="table compact">
+        <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
+        <tbody id="audit-table"></tbody>
+      </table>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ System health (admin) ============ -->
+<dialog id="health-dialog" class="dialog wide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head">
+      <h2 data-i18n="menu.health">System health</h2>
+      <div class="row-tight">
+        <button type="button" id="health-ping" class="btn ghost small">Test data sources</button>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </header>
+    <div id="health-body" class="dialog-scroll health"></div>
+  </div>
+</dialog>
+
+<!-- ============ Zones & shelters manager ============ -->
+<dialog id="zones-dialog" class="dialog wide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head">
+      <h2 data-i18n="menu.zones">Zones &amp; shelters</h2>
+      <div class="row-tight">
+        <a class="btn ghost small" href="/api/zones.geojson" download>Export GeoJSON</a>
+        <label class="btn ghost small" data-role-min="operator">Import GeoJSON
+          <input id="zones-import" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden>
+        </label>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </header>
+    <div class="dialog-scroll">
+      <h3 class="section-title">Flood zones</h3>
+      <table class="table compact">
+        <thead><tr><th>Name</th><th>Type</th><th>Score effect</th><th>Area</th><th></th></tr></thead>
+        <tbody id="zones-table"></tbody>
+      </table>
+      <h3 class="section-title">Shelters</h3>
+      <table class="table compact">
+        <thead><tr><th>Name</th><th>Capacity</th><th>Contact</th><th>Status</th><th></th></tr></thead>
+        <tbody id="shelters-table"></tbody>
+      </table>
+      <p class="muted small">Draw zones and add shelters straight on the map (buttons at the top of the map). Imported Polygons become
+        zones; Points become shelters.</p>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ Zone editor ============ -->
+<dialog id="zone-dialog" class="dialog">
+  <form id="zone-form" method="dialog">
+    <header class="dialog-head">
+      <h2 id="zone-dialog-title">Flood zone</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <fieldset>
+      <label>Name <input name="name" required maxlength="80" placeholder="e.g. Low-lying area near the river bank"></label>
+      <label>Type <select name="kind" id="zone-kind"></select></label>
+      <label>Notes <input name="notes" maxlength="500" placeholder="Optional: history, last flooded, access roads…"></label>
+      <p id="zone-info" class="muted small"></p>
+    </fieldset>
+    <p class="form-error" hidden></p>
+    <footer class="dialog-foot">
+      <button type="button" id="zone-delete" class="btn ghost danger" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" data-close data-i18n="action.cancel">Cancel</button>
+      <button type="submit" class="btn primary" data-i18n="action.save">Save</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ Shelter editor ============ -->
+<dialog id="shelter-dialog" class="dialog">
+  <form id="shelter-form" method="dialog">
+    <header class="dialog-head">
+      <h2 id="shelter-dialog-title">Shelter</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <fieldset>
+      <label>Name <input name="name" required maxlength="80" placeholder="e.g. Government Higher Secondary School"></label>
+      <div class="row two">
+        <label>Latitude <input name="lat" type="number" step="any" required></label>
+        <label>Longitude <input name="lon" type="number" step="any" required></label>
+      </div>
+      <div class="row two">
+        <label>Capacity (people) <input name="capacity" type="number" min="0" step="1"></label>
+        <label>Contact <input name="contact" maxlength="80" placeholder="Phone or name"></label>
+      </div>
+      <label>Address <input name="address" maxlength="200"></label>
+      <label>Notes <input name="notes" maxlength="500" placeholder="Directions, opening hours, who runs it…"></label>
+      <div><div class="small muted" style="margin-bottom:6px">Facilities</div><div id="shelter-facilities" class="check-grid"></div></div>
+      <label class="check"><input name="active" type="checkbox" checked> Open / available</label>
+    </fieldset>
+    <p class="form-error" hidden></p>
+    <footer class="dialog-foot">
+      <button type="button" id="shelter-delete" class="btn ghost danger" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" data-close data-i18n="action.cancel">Cancel</button>
+      <button type="submit" class="btn primary" data-i18n="action.save">Save</button>
+    </footer>
+  </form>
+</dialog>
+
+
+<!-- ============ SOS queue ============ -->
+<dialog id="sos-dialog" class="dialog wide xwide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head">
+      <h2>🆘 <span data-i18n="sos.title">SOS requests</span></h2>
+      <div class="row-tight">
+        <div class="seg" id="sos-filter" role="tablist">
+          <button class="on" data-filter="active" data-i18n="sos.active">Active</button>
+          <button data-filter="closed" data-i18n="sos.closed">Closed</button>
+          <button data-filter="all" data-i18n="sos.all">All</button>
+        </div>
+        <button id="sos-log-btn" class="btn small" data-role-min="operator" data-i18n="sos.log">Log a call</button>
+        <a id="sos-csv" class="btn ghost small" href="/api/sos.csv" data-role-min="operator">CSV</a>
+        <button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </header>
+    <div class="dialog-scroll">
+      <div id="sos-counts" class="sos-counts"></div>
+      <table class="table compact">
+        <thead><tr><th data-i18n="sos.priority">Priority</th><th data-i18n="sos.request">Request</th><th data-i18n="sos.needs">Needs</th>
+          <th data-i18n="sos.contact">Contact</th><th data-i18n="sos.nearest">Nearest camp</th><th data-i18n="sos.status">Status</th><th></th></tr></thead>
+        <tbody id="sos-table"></tbody>
+      </table>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="sos-edit-dialog" class="dialog">
+  <form id="sos-edit-form" method="dialog">
+    <header class="dialog-head"><h2 id="sos-edit-title">SOS</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="dialog-scroll">
+      <div id="sos-edit-info"></div>
+      <div class="status-buttons" id="sos-status-buttons"></div>
+      <fieldset style="padding:0">
+        <label><span data-i18n="sos.team">Team assigned</span> <input name="assigned_to" maxlength="80" placeholder="e.g. NDRF boat 3"></label>
+        <label><span data-i18n="sos.publicNote">Message to the person (shown on their phone)</span> <input name="public_note" maxlength="300" placeholder="e.g. Boat leaving Gandhi Maidan, 20 minutes"></label>
+        <label><span data-i18n="sos.notes">Internal notes</span> <textarea name="notes" maxlength="1000"></textarea></label>
+      </fieldset>
+    </div>
+    <p class="form-error" hidden></p>
+    <footer class="dialog-foot">
+      <button type="button" id="sos-show-map" class="btn ghost" data-i18n="zone.show">Show</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" data-close data-i18n="action.cancel">Cancel</button>
+      <button type="submit" class="btn primary" data-i18n="action.save">Save</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="sos-log-dialog" class="dialog">
+  <form id="sos-log-form" method="dialog">
+    <header class="dialog-head"><h2 data-i18n="sos.logTitle">Log an SOS received by phone or radio</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <fieldset>
+      <div id="sos-log-needs" class="check-grid"></div>
+      <div class="row two">
+        <label>Latitude <input name="lat" type="number" step="any" required></label>
+        <label>Longitude <input name="lon" type="number" step="any" required></label>
+      </div>
+      <button type="button" id="sos-log-pick" class="btn ghost small" data-i18n="sos.pick">Pick on map</button>
+      <div class="row two">
+        <label><span data-i18n="sos.people">People</span> <input name="people" type="number" min="1" max="500" value="1"></label>
+        <label><span data-i18n="sos.phone">Phone</span> <input name="phone" type="tel" maxlength="24"></label>
+      </div>
+      <label><span data-i18n="sos.name">Name</span> <input name="name" maxlength="60"></label>
+      <label><span data-i18n="sos.message">Details</span> <textarea name="message" maxlength="500"></textarea></label>
+      <label class="check"><input name="vulnerable" type="checkbox"> <span data-i18n="sos.vulnerable">Elderly, children, disabled or pregnant people</span></label>
+    </fieldset>
+    <p class="form-error" hidden></p>
+    <footer class="dialog-foot">
+      <button type="button" class="btn ghost" data-close data-i18n="action.cancel">Cancel</button>
+      <button type="submit" class="btn primary" data-i18n="sos.logSave">Add to queue</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ Emergency alerts ============ -->
+<dialog id="emergency-dialog" class="dialog wide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head"><h2>📢 <span data-i18n="em.title">Emergency alerts</span></h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="dialog-scroll">
+      <form id="emergency-form" class="inline-form" style="margin-top:0">
+        <h3 data-i18n="em.new">Send a new alert</h3>
+        <div class="severity-pick" id="em-severity"></div>
+        <label><span data-i18n="em.titleField">Title</span> <input name="title" required maxlength="100" placeholder="e.g. Evacuate low-lying areas along the Ganga"></label>
+        <label><span data-i18n="em.message">What should people do?</span>
+          <textarea name="message" required maxlength="1000" placeholder="Move to the nearest relief camp now. Take medicines, documents and drinking water."></textarea></label>
+        <div class="row three">
+          <label><span data-i18n="em.area">Area</span>
+            <select name="area_mode"><option value="all" data-i18n="em.everywhere">Everywhere</option>
+              <option value="place" data-i18n="em.aroundPlace">Around the selected place</option>
+              <option value="point" data-i18n="em.aroundPoint">Around a point on the map</option></select></label>
+          <label><span data-i18n="em.radius">Radius (km)</span> <input name="radius_km" type="number" min="0.5" max="500" step="0.5" value="10"></label>
+          <label><span data-i18n="em.expires">Active for</span>
+            <select name="expires_hours"><option value="3">3 h</option><option value="6">6 h</option><option value="12">12 h</option>
+              <option value="24" selected>24 h</option><option value="48">48 h</option><option value="72">72 h</option><option value="168">7 days</option></select></label>
+        </div>
+        <input type="hidden" name="lat"><input type="hidden" name="lon"><input type="hidden" name="area_label">
+        <p id="em-area-text" class="muted small"></p>
+        <div class="row">
+          <span class="small muted" data-i18n="em.send">Also send by:</span>
+          <label class="check"><input type="checkbox" name="ch_telegram" checked> Telegram</label>
+          <label class="check"><input type="checkbox" name="ch_email" checked> Email</label>
+          <label class="check"><input type="checkbox" name="ch_sms" checked> SMS</label>
+        </div>
+        <div id="em-preview" class="em-preview"></div>
+        <p class="form-error" hidden></p>
+        <div class="row"><button class="btn primary danger-fill" type="submit" data-i18n="em.broadcast">Broadcast alert</button>
+          <span class="muted small" data-i18n="em.hint">Shown at once on the dashboard and the public SOS page.</span></div>
+      </form>
+      <h3 class="section-title" data-i18n="em.recent">Recent alerts</h3>
+      <div id="emergency-list"></div>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ Relief camps & supplies ============ -->
+<dialog id="camps-dialog" class="dialog wide xwide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head"><h2 data-i18n="camps.title">Relief camps &amp; supplies</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="dialog-scroll">
+      <div id="camps-kpis" class="health-grid"></div>
+      <h3 class="section-title" data-i18n="camps.camps">Camps</h3>
+      <table class="table compact">
+        <thead><tr><th data-i18n="camps.camp">Camp</th><th data-i18n="camps.occupancy">Occupancy</th><th data-i18n="camps.facilities">Facilities</th>
+          <th data-i18n="camps.short">Short of</th><th></th></tr></thead>
+        <tbody id="camps-table"></tbody>
+      </table>
+      <h3 class="section-title" data-i18n="camps.totals">Supplies across all camps</h3>
+      <table class="table compact">
+        <thead><tr><th data-i18n="camps.item">Item</th><th class="num" data-i18n="camps.total">Total</th><th data-i18n="camps.in">In camps</th><th data-i18n="camps.lowAt">Low at</th></tr></thead>
+        <tbody id="totals-table"></tbody>
+      </table>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="resources-dialog" class="dialog wide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head"><h2 id="res-title">Camp</h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="dialog-scroll">
+      <div id="res-head" class="res-head"></div>
+      <form id="occupancy-form" class="row" data-role-min="operator">
+        <label class="small muted"><span data-i18n="camps.peopleNow">People in the camp now</span>
+          <input name="occupancy" type="number" min="0" class="input-sm" style="width:110px"></label>
+        <button class="btn small" type="submit" data-i18n="action.save">Save</button>
+      </form>
+      <table class="table compact" style="margin-top:12px">
+        <thead><tr><th data-i18n="camps.item">Item</th><th class="num" data-i18n="camps.stock">Stock</th><th class="num" data-i18n="camps.min">Minimum</th>
+          <th data-i18n="sos.status">Status</th><th data-i18n="camps.updated">Updated</th><th></th></tr></thead>
+        <tbody id="res-table"></tbody>
+      </table>
+      <form id="res-add-form" class="inline-form" data-role-min="operator">
+        <h3 data-i18n="camps.add">Add supplies</h3>
+        <div class="row three">
+          <label><span data-i18n="camps.item">Item</span> <input name="item" required maxlength="60" list="res-presets"></label>
+          <label><span data-i18n="camps.category">Category</span> <select name="category" id="res-category"></select></label>
+          <label><span data-i18n="camps.unit">Unit</span> <input name="unit" maxlength="20" placeholder="kg, litres, pieces"></label>
+        </div>
+        <div class="row three">
+          <label><span data-i18n="camps.stock">Stock</span> <input name="quantity" type="number" min="0" step="any" required></label>
+          <label><span data-i18n="camps.min">Minimum</span> <input name="min_level" type="number" min="0" step="any"></label>
+          <label><span data-i18n="camps.notes">Notes</span> <input name="notes" maxlength="200"></label>
+        </div>
+        <datalist id="res-presets"></datalist>
+        <p class="form-error" hidden></p>
+        <div class="row"><button class="btn primary" type="submit" data-i18n="camps.addBtn">Add</button>
+          <button type="button" id="res-kit" class="btn ghost" data-i18n="camps.kit">Add standard relief kit</button>
+          <span class="muted small" data-i18n="camps.kitHint">Adds the usual items with minimums sized to the camp's capacity.</span></div>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ Locate camp ============ -->
+<dialog id="locate-dialog" class="dialog wide">
+  <div class="dialog-body-wrap">
+    <header class="dialog-head"><h2>🏠 <span data-i18n="locate.title">Nearest relief camps</span></h2><button type="button" class="icon-btn" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="dialog-scroll">
+      <p id="locate-from" class="muted small"></p>
+      <div id="locate-list"></div>
+    </div>
+  </div>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+</body>
+</html>

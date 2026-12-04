@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1015">
+  <title>Flood help · SOS and relief camps</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23dc3c3d'/%3E%3Ctext x='16' y='21' font-size='11' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3ESOS%3C/text%3E%3C/svg%3E">
+  <script>
+    document.documentElement.dataset.theme = localStorage.getItem("fg-theme") ||
+      (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  </script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v={{ version }}">
+  <style>
+    body { overflow: auto; font-size: 15px; }
+    .sos-top {
+      position: sticky; top: 0; z-index: 1000; display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .sos-top .brand { font-weight: 700; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+    html, body { overflow-x: hidden; }
+    .sos-top .brand span { display: inline !important; }
+    .sos-top .brand b { color: var(--severe); }
+    .call-btn {
+      display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px;
+      background: var(--severe); color: #fff !important; font-weight: 700; text-decoration: none !important; white-space: nowrap;
+    }
+    .call-btn.secondary { background: var(--surface-2); color: var(--text) !important; border: 1px solid var(--border); }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 60px; display: grid; gap: 14px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .panel h2 { font-size: 17px; margin-bottom: 10px; }
+    .alert-box { border-radius: 14px; padding: 14px 16px; border: 1px solid; }
+    .alert-box h3 { font-size: 16px; margin-bottom: 4px; }
+    .alert-box p { margin: 0; white-space: pre-line; }
+    .alert-box .meta { font-size: 12.5px; opacity: .8; margin-top: 6px; }
+    .big-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .big-btn {
+      display: grid; place-items: center; gap: 4px; min-height: 120px; border-radius: 18px; border: 0;
+      font: inherit; font-size: 18px; font-weight: 750; cursor: pointer; color: #fff; text-align: center; padding: 14px;
+    }
+    .big-btn small { font-size: 12.5px; font-weight: 500; opacity: .9; }
+    .big-btn.sos { background: linear-gradient(160deg, #e5484d, #b4232a); box-shadow: 0 10px 30px rgba(220, 60, 61, .35); }
+    .big-btn.camp { background: linear-gradient(160deg, #2f8df0, #1d63b8); box-shadow: 0 10px 30px rgba(51, 140, 237, .3); }
+    .big-btn:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+    .sos-map { height: 260px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    .loc-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13.5px; }
+    .loc-line .muted { flex: 1; min-width: 180px; }
+    .needs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .need {
+      display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 12px; cursor: pointer;
+      background: var(--surface-2); border: 2px solid transparent; font-weight: 600; font-size: 14px; user-select: none;
+    }
+    .need input { width: 18px; height: 18px; accent-color: var(--severe); }
+    .need:has(input:checked) { border-color: var(--severe); background: rgba(220, 60, 61, .12); }
+    .form-grid { display: grid; gap: 12px; margin-top: 14px; }
+    .form-grid label { display: grid; gap: 5px; font-size: 13px; color: var(--text-2); }
+    .form-grid input, .form-grid textarea {
+      height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px;
+    }
+    .form-grid textarea { height: 80px; padding: 10px 12px; resize: vertical; }
+    .form-grid input:focus, .form-grid textarea:focus { outline: none; border-color: var(--accent); }
+    .stepper { display: flex; align-items: center; gap: 8px; }
+    .stepper button { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 20px; cursor: pointer; }
+    .stepper input { width: 80px; text-align: center; }
+    .check-line { display: flex !important; align-items: center; gap: 10px; color: var(--text) !important; font-size: 14px !important; }
+    .check-line input { width: 20px; height: 20px; accent-color: var(--severe); }
+    .submit-sos { height: 56px; border-radius: 14px; border: 0; background: var(--severe); color: #fff; font: inherit; font-size: 17px; font-weight: 750; cursor: pointer; }
+    .submit-sos:disabled { opacity: .6; cursor: wait; }
+    .camp { border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 8px; }
+    .camp + .camp { margin-top: 10px; }
+    .camp-head { display: flex; align-items: flex-start; gap: 10px; }
+    .camp-head .rank { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: rgba(10, 172, 35, .16); font-weight: 700; }
+    .camp-head .name { font-weight: 700; font-size: 15.5px; }
+    .state { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+    .state.open { background: rgba(10, 172, 35, .16); }
+    .state.nearly_full { background: rgba(251, 179, 21, .2); }
+    .state.full, .state.closed { background: rgba(220, 60, 61, .18); }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag { font-size: 12px; padding: 3px 8px; border-radius: 7px; background: var(--surface-2); }
+    .tag.ok::before, .tag.low::before, .tag.out::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+    .tag.ok::before { background: var(--low); }
+    .tag.low::before { background: var(--moderate); }
+    .tag.out::before { background: var(--severe); }
+    .camp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .camp-actions a, .camp-actions button { flex: 1; min-width: 110px; justify-content: center; height: 40px; }
+    .res-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .res-table td { padding: 5px 4px; border-top: 1px solid var(--border); }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
+    .step { text-align: center; font-size: 12px; color: var(--text-3); }
+    .step::before { content: ""; display: block; height: 6px; border-radius: 3px; background: var(--surface-3); margin-bottom: 6px; }
+    .step.done { color: var(--text); font-weight: 600; }
+    .step.done::before { background: var(--low); }
+    .ref { font-family: var(--mono); font-size: 20px; font-weight: 700; letter-spacing: .04em; }
+    .note-box { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 10px 12px; border-radius: 8px; margin-top: 10px; }
+    .tips { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+    .err { padding: 10px 12px; border-radius: 10px; background: rgba(220, 60, 61, .14); color: var(--severe); font-weight: 600; }
+    .you-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(51, 140, 237, .3); }
+    @media (max-width: 520px) {
+      .big-actions { grid-template-columns: 1fr; }
+      .big-btn { min-height: 90px; }
+      .sos-top .label-long { display: none; }
+    }
+  </style>
+</head>
+<body>
+<header class="sos-top">
+  <div class="brand"><b>SOS</b> <span data-t="title">Flood help</span></div>
+  <select id="lang" class="lang-select" aria-label="Language">
+    <option value="en">EN</option><option value="hi">हिन्दी</option><option value="ta">தமிழ்</option>
+  </select>
+  <a class="call-btn" href="tel:112">📞 112</a>
+  <a class="call-btn secondary" href="tel:1078"><span class="label-long">NDMA </span>1078</a>
+</header>
+
+<main class="wrap">
+  <div id="off" class="panel" hidden>
+    <h2 data-t="offTitle">This service is switched off</h2>
+    <p data-t="offBody">Call 112 for emergencies, or the NDMA helpline 1078.</p>
+  </div>
+
+  <div id="alerts"></div>
+
+  <!-- request already sent: status -->
+  <section id="status-panel" class="panel" hidden>
+    <h2 data-t="statusTitle">Your SOS request</h2>
+    <div class="row"><span class="ref" id="st-ref">SOS-00000</span><span class="spacer"></span><span id="st-time" class="muted small"></span></div>
+    <div class="steps" id="st-steps"></div>
+    <p id="st-text" style="margin:0"></p>
+    <div id="st-note" class="note-box" hidden></div>
+    <div class="row" style="margin-top:12px">
+      <button id="st-safe" class="btn">✅ <span data-t="imSafe">I am safe now</span></button>
+      <button id="st-new" class="btn ghost" data-t="newRequest">Send a new request</button>
+    </div>
+  </section>
+
+  <section id="start" class="big-actions">
+    <button id="go-sos" class="big-btn sos">🆘 <span data-t="sendSos">Send SOS</span><small data-t="sendSosSub">Ask rescuers for help</small></button>
+    <button id="go-camp" class="big-btn camp">🏠 <span data-t="findCamp">Find a relief camp</span><small data-t="findCampSub">Nearest camps, space and supplies</small></button>
+  </section>
+
+  <section class="panel">
+    <h2 data-t="whereTitle">Your location</h2>
+    <div id="map" class="sos-map" aria-label="Map"></div>
+    <div class="loc-line">
+      <span id="loc-text" class="muted" data-t="locNone">Location not found yet.</span>
+      <button id="locate" class="btn small">📍 <span data-t="useGps">Use my location</span></button>
+    </div>
+    <p class="muted small" style="margin:6px 0 0" data-t="locHint">Not right? Tap the map or drag the blue dot to where you are.</p>
+  </section>
+
+  <!-- SOS form -->
+  <section id="sos-panel" class="panel" hidden>
+    <h2 data-t="sosTitle">What help do you need?</h2>
+    <form id="sos-form">
+      <div class="needs" id="needs"></div>
+      <div class="form-grid">
+        <label><span data-t="people">How many people are with you?</span>
+          <div class="stepper"><button type="button" data-step="-1" aria-label="Fewer">−</button>
+            <input name="people" type="number" min="1" max="500" value="1" inputmode="numeric">
+            <button type="button" data-step="1" aria-label="More">+</button></div>
+        </label>
+        <label class="check-line"><input type="checkbox" name="vulnerable"> <span data-t="vulnerable">Elderly, children, disabled or pregnant people are with me</span></label>
+        <label><span data-t="phone">Phone number (rescuers will call you)</span>
+          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" maxlength="24"></label>
+        <label><span data-t="name">Your name (optional)</span><input name="name" autocomplete="name" maxlength="60"></label>
+        <label><span data-t="message">Landmark, floor, or what is happening</span>
+          <textarea name="message" maxlength="500" data-tp="messagePh" placeholder="e.g. 2nd floor of blue house behind the temple, water rising"></textarea></label>
+        <div id="sos-error" class="err" hidden></div>
+        <button class="submit-sos" type="submit">🆘 <span data-t="submit">Send SOS now</span></button>
+        <p class="muted small" style="margin:0" data-t="privacy">Your phone number and location are shared only with the relief coordinators.</p>
+      </div>
+    </form>
+  </section>
+
+  <!-- camps -->
+  <section id="camp-panel" class="panel" hidden>
+    <h2 data-t="campsTitle">Nearest relief camps</h2>
+    <div id="camps"></div>
+  </section>
+
+  <section class="panel">
+    <h2 data-t="tipsTitle">Stay safe</h2>
+    <ul class="tips">
+      <li data-t="tip1">Move to the highest floor or roof if water is rising. Do not go into the attic without a way out.</li>
+      <li data-t="tip2">Do not walk or drive through flowing water: 15 cm can knock you down, 60 cm can sweep a car away.</li>
+      <li data-t="tip3">Switch off electricity at the main switch if water is entering the house.</li>
+      <li data-t="tip4">Keep your phone charged, and use SMS instead of calls when networks are busy.</li>
+      <li data-t="tip5">Carry medicines, documents, drinking water and a torch.</li>
+    </ul>
+  </section>
+  <p class="muted small" style="text-align:center">FloodGuard AI v{{ version }} · <span data-t="footer">Not an official warning service. Always follow your district administration.</span></p>
+</main>
+
+<script>
+"use strict";
+const TXT = {
+  en: {
+    title: "Flood help", offTitle: "This service is switched off", offBody: "Call 112 for emergencies, or the NDMA helpline 1078.",
+    statusTitle: "Your SOS request", imSafe: "I am safe now", newRequest: "Send a new request",
+    sendSos: "Send SOS", sendSosSub: "Ask rescuers for help", findCamp: "Find a relief camp", findCampSub: "Nearest camps, space and supplies",
+    whereTitle: "Your location", locNone: "Location not found yet.", useGps: "Use my location",
+    locHint: "Not right? Tap the map or drag the blue dot to where you are.",
+    locFound: "Location found (±{m} m).", locManual: "Location set on the map.", locDenied: "Location access was blocked. Tap your position on the map instead.",
+    locFinding: "Finding your location…",
+    sosTitle: "What help do you need?", people: "How many people are with you?",
+    vulnerable: "Elderly, children, disabled or pregnant people are with me",
+    phone: "Phone number (rescuers will call you)", name: "Your name (optional)", message: "Landmark, floor, or what is happening",
+    messagePh: "e.g. 2nd floor of blue house behind the temple, water rising",
+    submit: "Send SOS now", sending: "Sending…", privacy: "Your phone number and location are shared only with the relief coordinators.",
+    needLocation: "Set your location first: press “Use my location” or tap the map.",
+    offline: "Could not send. Call 112 now, or try again when you have signal.",
+    campsTitle: "Nearest relief camps", noCamps: "No relief camps are registered within 100 km. Call 112 or 1078.",
+    campsNeedLoc: "Set your location to see the nearest camps.",
+    st_open: "Received", st_acknowledged: "Seen by coordinators", st_dispatched: "Help on the way", st_resolved: "Resolved",
+    stText_open: "Your request has been received. Stay where you are if it is safe, and keep your phone on.",
+    stText_acknowledged: "Coordinators have seen your request and are arranging help.",
+    stText_dispatched: "A rescue team is on the way{team}. Make yourself visible: wave cloth or use a torch.",
+    stText_resolved: "This request is marked as resolved.", stText_cancelled: "You marked yourself safe. Send a new request if you need help again.",
+    team: " ({team})", sentAt: "Sent {time}", safeConfirm: "Mark yourself safe? Rescuers will stop looking for you.",
+    open: "Open", nearly_full: "Nearly full", full: "Full", closed: "Closed",
+    free: "{n} places free", km: "{km} km {dir} · {min} min walk", call: "Call", directions: "Directions", supplies: "Supplies",
+    facilities: "Facilities", ok: "available", low: "running low", out: "out of stock",
+    tipsTitle: "Stay safe",
+    tip1: "Move to the highest floor or roof if water is rising. Do not go into the attic without a way out.",
+    tip2: "Do not walk or drive through flowing water: 15 cm can knock you down, 60 cm can sweep a car away.",
+    tip3: "Switch off electricity at the main switch if water is entering the house.",
+    tip4: "Keep your phone charged, and use SMS instead of calls when networks are busy.",
+    tip5: "Carry medicines, documents, drinking water and a torch.",
+    footer: "Not an official warning service. Always follow your district administration.",
+    until: "until {time}", area: "Within {km} km of {place}",
+    need_rescue: "Trapped / rescue", need_medical: "Medical emergency", need_evacuation: "Help to evacuate", need_food: "Food",
+    need_water: "Drinking water", need_shelter: "Shelter", need_other: "Other help",
+    fac_medical: "Medical aid", fac_food: "Cooked food", fac_water: "Drinking water", fac_power: "Phone charging",
+    fac_toilets: "Toilets", fac_women_children: "Women & children space", fac_accessible: "Wheelchair access", fac_pets: "Pets allowed",
+    cat_water: "Water", cat_food: "Food", cat_medical: "Medical", cat_shelter: "Bedding", cat_hygiene: "Hygiene", cat_rescue: "Rescue", cat_other: "Other",
+  },
+  hi: {
+    title: "बाढ़ सहायता", offTitle: "यह सेवा बंद है", offBody: "आपातकाल में 112 या NDMA हेल्पलाइन 1078 पर कॉल करें।",
+    statusTitle: "आपका SOS अनुरोध", imSafe: "मैं अब सुरक्षित हूँ", newRequest: "नया अनुरोध भेजें",
+    sendSos: "SOS भेजें", sendSosSub: "बचाव दल से मदद माँगें", findCamp: "राहत शिविर खोजें", findCampSub: "नज़दीकी शिविर, जगह और सामान",
+    whereTitle: "आपकी जगह", locNone: "अभी जगह नहीं मिली।", useGps: "मेरी जगह इस्तेमाल करें",
+    locHint: "सही नहीं? नक्शे पर टैप करें या नीले बिंदु को अपनी जगह पर खींचें।",
+    locFound: "जगह मिल गई (±{m} मी)।", locManual: "जगह नक्शे पर तय की गई।", locDenied: "जगह की अनुमति नहीं मिली। नक्शे पर अपनी जगह टैप करें।",
+    locFinding: "आपकी जगह खोजी जा रही है…",
+    sosTitle: "आपको किस मदद की ज़रूरत है?", people: "आपके साथ कितने लोग हैं?",
+    vulnerable: "मेरे साथ बुज़ुर्ग, बच्चे, दिव्यांग या गर्भवती लोग हैं",
+    phone: "फ़ोन नंबर (बचाव दल आपको कॉल करेगा)", name: "आपका नाम (वैकल्पिक)", message: "पहचान चिह्न, मंज़िल, या क्या हो रहा है",
+    messagePh: "जैसे: मंदिर के पीछे नीले घर की दूसरी मंज़िल, पानी बढ़ रहा है",
+    submit: "अभी SOS भेजें", sending: "भेजा जा रहा है…", privacy: "आपका फ़ोन नंबर और जगह केवल राहत समन्वयकों के साथ साझा होती है।",
+    needLocation: "पहले अपनी जगह तय करें: “मेरी जगह इस्तेमाल करें” दबाएँ या नक्शे पर टैप करें।",
+    offline: "भेजा नहीं जा सका। अभी 112 पर कॉल करें, या सिग्नल मिलने पर फिर कोशिश करें।",
+    campsTitle: "नज़दीकी राहत शिविर", noCamps: "100 किमी के भीतर कोई राहत शिविर दर्ज नहीं है। 112 या 1078 पर कॉल करें।",
+    campsNeedLoc: "नज़दीकी शिविर देखने के लिए अपनी जगह तय करें।",
+    st_open: "प्राप्त", st_acknowledged: "समन्वयकों ने देखा", st_dispatched: "मदद रास्ते में", st_resolved: "हल हुआ",
+    stText_open: "आपका अनुरोध मिल गया है। सुरक्षित हो तो वहीं रहें और फ़ोन चालू रखें।",
+    stText_acknowledged: "समन्वयकों ने आपका अनुरोध देख लिया है और मदद का इंतज़ाम कर रहे हैं।",
+    stText_dispatched: "बचाव दल रास्ते में है{team}। खुद को दिखाई देने लायक बनाएँ: कपड़ा हिलाएँ या टॉर्च जलाएँ।",
+    stText_resolved: "यह अनुरोध हल हो गया है।", stText_cancelled: "आपने खुद को सुरक्षित बताया। फिर ज़रूरत हो तो नया अनुरोध भेजें।",
+    team: " ({team})", sentAt: "{time} पर भेजा", safeConfirm: "खुद को सुरक्षित बताएँ? बचाव दल आपकी तलाश बंद कर देगा।",
+    open: "खुला", nearly_full: "लगभग भरा", full: "भरा हुआ", closed: "बंद",
+    free: "{n} जगह खाली", km: "{km} किमी {dir} · {min} मिनट पैदल", call: "कॉल करें", directions: "रास्ता", supplies: "सामान",
+    facilities: "सुविधाएँ", ok: "उपलब्ध", low: "कम", out: "ख़त्म",
+    tipsTitle: "सुरक्षित रहें",
+    tip1: "पानी बढ़ रहा हो तो सबसे ऊँची मंज़िल या छत पर जाएँ। बिना निकास वाली अटारी में न जाएँ।",
+    tip2: "बहते पानी में न चलें, न गाड़ी चलाएँ: 15 सेमी पानी आपको गिरा सकता है, 60 सेमी कार बहा सकता है।",
+    tip3: "घर में पानी आ रहा हो तो मेन स्विच से बिजली बंद करें।",
+    tip4: "फ़ोन चार्ज रखें, और नेटवर्क व्यस्त हो तो कॉल की जगह SMS करें।",
+    tip5: "दवाइयाँ, दस्तावेज़, पीने का पानी और टॉर्च साथ रखें।",
+    footer: "यह आधिकारिक चेतावनी सेवा नहीं है। हमेशा ज़िला प्रशासन के निर्देश मानें।",
+    until: "{time} तक", area: "{place} से {km} किमी के भीतर",
+    need_rescue: "फँसे हैं / बचाव", need_medical: "चिकित्सा आपात", need_evacuation: "निकलने में मदद", need_food: "भोजन",
+    need_water: "पीने का पानी", need_shelter: "आश्रय", need_other: "अन्य मदद",
+    fac_medical: "चिकित्सा सहायता", fac_food: "पका भोजन", fac_water: "पीने का पानी", fac_power: "फ़ोन चार्जिंग",
+    fac_toilets: "शौचालय", fac_women_children: "महिला व बच्चों का स्थान", fac_accessible: "व्हीलचेयर सुलभ", fac_pets: "पालतू जानवर अनुमत",
+    cat_water: "पानी", cat_food: "भोजन", cat_medical: "दवा", cat_shelter: "बिस्तर", cat_hygiene: "स्वच्छता", cat_rescue: "बचाव", cat_other: "अन्य",
+  },
+  ta: {
+    title: "வெள்ள உதவி", offTitle: "இந்தச் சேவை முடக்கப்பட்டுள்ளது", offBody: "அவசரத்திற்கு 112 அல்லது NDMA உதவி எண் 1078-ஐ அழைக்கவும்.",
+    statusTitle: "உங்கள் SOS கோரிக்கை", imSafe: "நான் இப்போது பாதுகாப்பாக உள்ளேன்", newRequest: "புதிய கோரிக்கை அனுப்பு",
+    sendSos: "SOS அனுப்பு", sendSosSub: "மீட்புக் குழுவிடம் உதவி கேளுங்கள்", findCamp: "நிவாரண முகாம் தேடு", findCampSub: "அருகிலுள்ள முகாம்கள், இடம், பொருட்கள்",
+    whereTitle: "உங்கள் இருப்பிடம்", locNone: "இருப்பிடம் இன்னும் கிடைக்கவில்லை.", useGps: "என் இருப்பிடத்தைப் பயன்படுத்து",
+    locHint: "சரியில்லையா? வரைபடத்தில் தட்டவும் அல்லது நீலப் புள்ளியை உங்கள் இடத்திற்கு இழுக்கவும்.",
+    locFound: "இருப்பிடம் கிடைத்தது (±{m} மீ).", locManual: "இருப்பிடம் வரைபடத்தில் அமைக்கப்பட்டது.", locDenied: "இருப்பிட அனுமதி தடுக்கப்பட்டது. வரைபடத்தில் உங்கள் இடத்தைத் தட்டவும்.",
+    locFinding: "உங்கள் இருப்பிடத்தைத் தேடுகிறது…",
+    sosTitle: "உங்களுக்கு என்ன உதவி தேவை?", people: "உங்களுடன் எத்தனை பேர் உள்ளனர்?",
+    vulnerable: "என்னுடன் முதியோர், குழந்தைகள், மாற்றுத்திறனாளிகள் அல்லது கர்ப்பிணிகள் உள்ளனர்",
+    phone: "தொலைபேசி எண் (மீட்புக் குழு அழைக்கும்)", name: "உங்கள் பெயர் (விருப்பம்)", message: "அடையாளம், மாடி, அல்லது என்ன நடக்கிறது",
+    messagePh: "எ.கா. கோயிலுக்குப் பின்னால் நீல வீட்டின் 2வது மாடி, தண்ணீர் உயர்கிறது",
+    submit: "இப்போதே SOS அனுப்பு", sending: "அனுப்புகிறது…", privacy: "உங்கள் எண்ணும் இருப்பிடமும் நிவாரண ஒருங்கிணைப்பாளர்களுடன் மட்டுமே பகிரப்படும்.",
+    needLocation: "முதலில் இருப்பிடத்தை அமைக்கவும்: “என் இருப்பிடத்தைப் பயன்படுத்து” அழுத்தவும் அல்லது வரைபடத்தில் தட்டவும்.",
+    offline: "அனுப்ப முடியவில்லை. இப்போதே 112-ஐ அழைக்கவும், அல்லது சிக்னல் கிடைத்ததும் மீண்டும் முயலவும்.",
+    campsTitle: "அருகிலுள்ள நிவாரண முகாம்கள்", noCamps: "100 கிமீ-க்குள் நிவாரண முகாம்கள் பதிவு செய்யப்படவில்லை. 112 அல்லது 1078-ஐ அழைக்கவும்.",
+    campsNeedLoc: "அருகிலுள்ள முகாம்களைப் பார்க்க இருப்பிடத்தை அமைக்கவும்.",
+    st_open: "பெறப்பட்டது", st_acknowledged: "ஒருங்கிணைப்பாளர்கள் பார்த்தனர்", st_dispatched: "உதவி வருகிறது", st_resolved: "தீர்க்கப்பட்டது",
+    stText_open: "உங்கள் கோரிக்கை பெறப்பட்டது. பாதுகாப்பாக இருந்தால் அங்கேயே இருங்கள், தொலைபேசியை இயக்கத்தில் வையுங்கள்.",
+    stText_acknowledged: "ஒருங்கிணைப்பாளர்கள் உங்கள் கோரிக்கையைப் பார்த்து உதவியை ஏற்பாடு செய்கின்றனர்.",
+    stText_dispatched: "மீட்புக் குழு வருகிறது{team}. உங்களைத் தெரியும்படி செய்யுங்கள்: துணியை அசைக்கவும் அல்லது டார்ச் பயன்படுத்தவும்.",
+    stText_resolved: "இந்தக் கோரிக்கை தீர்க்கப்பட்டது.", stText_cancelled: "நீங்கள் பாதுகாப்பாக உள்ளதாகக் குறித்தீர்கள். மீண்டும் உதவி தேவைப்பட்டால் புதிய கோரிக்கை அனுப்பவும்.",
+    team: " ({team})", sentAt: "{time} அனுப்பப்பட்டது", safeConfirm: "பாதுகாப்பாக உள்ளதாகக் குறிக்கவா? மீட்புக் குழு உங்களைத் தேடுவதை நிறுத்தும்.",
+    open: "திறந்துள்ளது", nearly_full: "கிட்டத்தட்ட நிரம்பியது", full: "நிரம்பியது", closed: "மூடப்பட்டது",
+    free: "{n} இடங்கள் காலி", km: "{km} கிமீ {dir} · {min} நிமிட நடை", call: "அழை", directions: "வழி", supplies: "பொருட்கள்",
+    facilities: "வசதிகள்", ok: "உள்ளது", low: "குறைவு", out: "இல்லை",
+    tipsTitle: "பாதுகாப்பாக இருங்கள்",
+    tip1: "தண்ணீர் உயர்ந்தால் மிக உயர்ந்த மாடி அல்லது கூரைக்குச் செல்லுங்கள். வெளியேற வழியில்லாத பரணுக்குச் செல்ல வேண்டாம்.",
+    tip2: "ஓடும் தண்ணீரில் நடக்கவோ வாகனம் ஓட்டவோ வேண்டாம்: 15 செமீ உங்களை வீழ்த்தும், 60 செமீ காரை அடித்துச் செல்லும்.",
+    tip3: "வீட்டுக்குள் தண்ணீர் வந்தால் மெயின் சுவிட்சில் மின்சாரத்தை அணைக்கவும்.",
+    tip4: "தொலைபேசியை சார்ஜில் வையுங்கள்; நெட்வொர்க் நெரிசலில் அழைப்புக்குப் பதில் SMS பயன்படுத்துங்கள்.",
+    tip5: "மருந்துகள், ஆவணங்கள், குடிநீர், டார்ச் எடுத்துச் செல்லுங்கள்.",
+    footer: "இது அதிகாரப்பூர்வ எச்சரிக்கைச் சேவை அல்ல. மாவட்ட நிர்வாகத்தின் அறிவுரைகளைப் பின்பற்றுங்கள்.",
+    until: "{time} வரை", area: "{place}-இலிருந்து {km} கிமீ-க்குள்",
+    need_rescue: "சிக்கியுள்ளேன் / மீட்பு", need_medical: "மருத்துவ அவசரம்", need_evacuation: "வெளியேற உதவி", need_food: "உணவு",
+    need_water: "குடிநீர்", need_shelter: "தங்குமிடம்", need_other: "பிற உதவி",
+    fac_medical: "மருத்துவ உதவி", fac_food: "சமைத்த உணவு", fac_water: "குடிநீர்", fac_power: "தொலைபேசி சார்ஜ்",
+    fac_toilets: "கழிப்பறை", fac_women_children: "பெண்கள் & குழந்தைகள் இடம்", fac_accessible: "சக்கர நாற்காலி வசதி", fac_pets: "செல்லப்பிராணிகள் அனுமதி",
+    cat_water: "தண்ணீர்", cat_food: "உணவு", cat_medical: "மருந்து", cat_shelter: "படுக்கை", cat_hygiene: "சுகாதாரம்", cat_rescue: "மீட்பு", cat_other: "பிற",
+  },
+};
+const LOCALES = { en: "en-IN", hi: "hi-IN", ta: "ta-IN" };
+const HDR = { "Content-Type": "application/json", "X-Requested-With": "FloodGuard" };
+const S = {
+  lang: TXT[localStorage.getItem("fg-lang")] ? localStorage.getItem("fg-lang") : "en",
+  info: null, point: null, accuracy: null, map: null, you: null, ring: null, campLayer: null,
+  token: localStorage.getItem("fg-sos-token"), poll: null, sos: null, camps: [], alerts: [],
+};
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function tr(key, vars) {
+  let s = TXT[S.lang][key] ?? TXT.en[key] ?? key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+  return s;
+}
+function applyLang() {
+  document.documentElement.lang = S.lang;
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = tr(el.dataset.t); });
+  document.querySelectorAll("[data-tp]").forEach((el) => { el.placeholder = tr(el.dataset.tp); });
+  renderNeeds(); renderAlerts(); renderCamps(); renderStatus(); updateLocText();
+}
+async function getJSON(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+function fmtTime(iso) {
+  return new Date(iso).toLocaleString(LOCALES[S.lang], { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
+}
+
+/* ---------------- alerts ---------------- */
+function renderAlerts() {
+  const levels = S.info?.levels || {};
+  $("#alerts").innerHTML = S.alerts.map((a) => {
+    const lv = levels[a.severity] || { label: a.severity, color: "#338ced" };
+    const area = a.area ? `<div class="meta">${esc(tr("area", { km: a.area.radius_km, place: a.area.label || `${a.area.lat}, ${a.area.lon}` }))}</div>` : "";
+    return `<div class="alert-box" role="alert" style="border-color:${lv.color};background:color-mix(in srgb, ${lv.color} 14%, var(--surface))">
+      <h3>⚠️ ${esc(lv.label)}: ${esc(a.title)}</h3><p>${esc(a.message)}</p>${area}
+      <div class="meta">${esc(tr("until", { time: fmtTime(a.expires_at) }))}</div></div>`;
+  }).join("");
+}
+async function loadAlerts() {
+  try {
+    const q = S.point ? `?lat=${S.point[0]}&lon=${S.point[1]}` : "";
+    S.alerts = (await getJSON(`/api/public/alerts${q}`)).alerts;
+    renderAlerts();
+  } catch (_) { /* keep the old list */ }
+}
+
+/* ---------------- map + location ---------------- */
+function initMap() {
+  if (!window.L || S.map) return;
+  S.map = L.map("map", { zoomControl: true, attributionControl: true }).setView([22.5, 80], 4);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "© OpenStreetMap contributors",
+  }).addTo(S.map);
+  S.campLayer = L.layerGroup().addTo(S.map);
+  S.map.on("click", (e) => setPoint(e.latlng.lat, e.latlng.lng, null, true));
+}
+function setPoint(lat, lon, accuracy, manual) {
+  S.point = [Number(lat.toFixed(6)), Number((((lon + 540) % 360) - 180).toFixed(6))];
+  S.accuracy = manual ? null : accuracy;
+  S.manual = !!manual;
+  if (S.map) {
+    if (!S.you) {
+      S.you = L.marker(S.point, { draggable: true, icon: L.divIcon({ className: "", html: '<div class="you-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(S.map);
+      S.you.on("dragend", () => { const p = S.you.getLatLng(); setPoint(p.lat, p.lng, null, true); });
+    } else S.you.setLatLng(S.point);
+    S.ring?.remove();
+    S.ring = accuracy && !manual ? L.circle(S.point, { radius: accuracy, color: "#338ced", weight: 1, fillOpacity: .08 }).addTo(S.map) : null;
+    if (!manual) S.map.setView(S.point, accuracy && accuracy > 2000 ? 12 : 15);
+  }
+  updateLocText();
+  loadAlerts();
+  if (!$("#camp-panel").hidden) loadCamps();
+}
+function updateLocText() {
+  const el = $("#loc-text");
+  if (!S.point) return;
+  el.removeAttribute("data-t");
+  el.textContent = (S.manual ? tr("locManual") : tr("locFound", { m: Math.round(S.accuracy || 0) })) + ` ${S.point[0].toFixed(5)}, ${S.point[1].toFixed(5)}`;
+}
+function locate() {
+  if (!navigator.geolocation) { $("#loc-text").textContent = tr("locDenied"); return; }
+  $("#loc-text").textContent = tr("locFinding");
+  navigator.geolocation.getCurrentPosition(
+    (pos) => setPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, false),
+    () => { $("#loc-text").textContent = tr("locDenied"); },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+
+/* ---------------- camps ---------------- */
+async function loadCamps() {
+  if (!S.point) { $("#camps").innerHTML = `<p class="muted">${tr("campsNeedLoc")}</p>`; return; }
+  $("#camps").innerHTML = '<span class="skeleton"></span><span class="skeleton" style="width:60%"></span>';
+  try {
+    const data = await getJSON(`/api/public/camps?lat=${S.point[0]}&lon=${S.point[1]}`);
+    S.camps = data.camps; S.alerts = data.alerts;
+    renderAlerts(); renderCamps();
+  } catch (err) { $("#camps").innerHTML = `<p class="err">${esc(err.message)}</p>`; }
+}
+function renderCamps() {
+  if ($("#camp-panel").hidden) return;
+  if (!S.point) { $("#camps").innerHTML = `<p class="muted">${tr("campsNeedLoc")}</p>`; return; }
+  S.campLayer?.clearLayers();
+  if (!S.camps.length) { $("#camps").innerHTML = `<p>${tr("noCamps")}</p>`; return; }
+  $("#camps").innerHTML = S.camps.map((c, i) => {
+    const supplies = Object.entries(c.supply_status || {}).map(([cat, st]) =>
+      `<span class="tag ${st}" title="${tr(st)}">${esc(tr("cat_" + cat))}: ${tr(st)}</span>`).join("");
+    const facilities = (c.facilities || []).map((f) => `<span class="tag">${esc(tr("fac_" + f))}</span>`).join("");
+    const rows = (c.resources || []).map((r) => `<tr><td>${esc(r.item)}</td><td class="num">${r.quantity.toLocaleString(LOCALES[S.lang])} ${esc(r.unit)}</td><td><span class="tag ${r.status}">${tr(r.status)}</span></td></tr>`).join("");
+    return `<div class="camp">
+      <div class="camp-head"><span class="rank">${i + 1}</span>
+        <div style="flex:1;min-width:0"><div class="name">${esc(c.name)}</div>
+          <div class="muted small">${esc(tr("km", { km: c.distance_km.toLocaleString(LOCALES[S.lang], { maximumFractionDigits: 1 }), dir: c.compass, min: c.walk_minutes }))}${c.address ? " · " + esc(c.address) : ""}</div></div>
+        <span class="state ${c.state}">${tr(c.state)}</span></div>
+      ${c.free_places != null ? `<div class="small"><b>${esc(tr("free", { n: c.free_places.toLocaleString(LOCALES[S.lang]) }))}</b> / ${c.capacity.toLocaleString(LOCALES[S.lang])}</div>
+        <div class="progress"><span style="width:${Math.min(100, c.occupancy_pct || 0)}%;background:${c.state === "open" ? "var(--low)" : c.state === "nearly_full" ? "var(--moderate)" : "var(--severe)"}"></span></div>` : ""}
+      ${facilities ? `<div><div class="muted small">${tr("facilities")}</div><div class="tags">${facilities}</div></div>` : ""}
+      ${supplies ? `<div><div class="muted small">${tr("supplies")}</div><div class="tags">${supplies}</div></div>` : ""}
+      ${rows ? `<details><summary class="small">${tr("supplies")} (${c.resources.length})</summary><table class="res-table">${rows}</table></details>` : ""}
+      <div class="camp-actions">
+        ${c.contact ? `<a class="btn" href="tel:${esc(c.contact.replace(/[^+\d]/g, ""))}">📞 ${tr("call")}</a>` : ""}
+        <a class="btn primary" href="${esc(c.directions_url)}" target="_blank" rel="noopener">🧭 ${tr("directions")}</a>
+      </div></div>`;
+  }).join("");
+  if (S.campLayer) {
+    S.camps.forEach((c, i) => {
+      L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "shelter-icon", html: `<div class="shelter-pin" style="${c.state === "full" ? "background:var(--severe)" : ""}"><b style="color:#fff;font-size:12px">${i + 1}</b></div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) })
+        .bindTooltip(esc(c.name), { className: "map-label", direction: "top" }).addTo(S.campLayer);
+    });
+    if (S.camps[0] && S.point) S.map.fitBounds([S.point, [S.camps[0].lat, S.camps[0].lon]], { padding: [30, 30], maxZoom: 15 });
+  }
+}
+
+/* ---------------- SOS ---------------- */
+function renderNeeds() {
+  const box = $("#needs");
+  const checked = new Set([...box.querySelectorAll("input:checked")].map((i) => i.value));
+  const icons = { rescue: "🛟", medical: "🚑", evacuation: "🚶", food: "🍚", water: "💧", shelter: "🏠", other: "❓" };
+  box.innerHTML = Object.keys(S.info?.needs || {}).map((k) =>
+    `<label class="need"><input type="checkbox" name="needs" value="${k}" ${checked.has(k) ? "checked" : ""}> ${icons[k] || ""} ${esc(tr("need_" + k))}</label>`).join("");
+}
+async function sendSos(e) {
+  e.preventDefault();
+  const form = e.target, errBox = $("#sos-error"), btn = form.querySelector(".submit-sos");
+  errBox.hidden = true;
+  if (!S.point) { errBox.textContent = tr("needLocation"); errBox.hidden = false; $("#map").scrollIntoView({ behavior: "smooth" }); return; }
+  const data = {
+    lat: S.point[0], lon: S.point[1], accuracy_m: S.accuracy,
+    needs: [...form.querySelectorAll("input[name=needs]:checked")].map((i) => i.value),
+    people: Number(form.elements.people.value || 1), vulnerable: form.elements.vulnerable.checked,
+    phone: form.elements.phone.value.trim(), name: form.elements.name.value.trim(), message: form.elements.message.value.trim(),
+  };
+  btn.disabled = true; btn.lastElementChild.textContent = tr("sending");
+  try {
+    const res = await getJSON("/api/public/sos", { method: "POST", headers: HDR, body: JSON.stringify(data) });
+    S.token = res.token; S.sos = res.sos; S.camps = res.camps;
+    localStorage.setItem("fg-sos-token", res.token);
+    localStorage.setItem("fg-sos-phone", data.phone);
+    showStatus();
+    $("#camp-panel").hidden = false; renderCamps();
+  } catch (err) {
+    errBox.textContent = err.message.startsWith("HTTP") || err.message.includes("fetch") ? tr("offline") : err.message;
+    errBox.hidden = false;
+  } finally { btn.disabled = false; btn.lastElementChild.textContent = tr("submit"); }
+}
+function showStatus() {
+  $("#sos-panel").hidden = true; $("#start").hidden = true; $("#status-panel").hidden = false;
+  renderStatus();
+  clearInterval(S.poll);
+  S.poll = setInterval(pollStatus, 20000);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function renderStatus() {
+  const s = S.sos;
+  if (!s || $("#status-panel").hidden) return;
+  $("#st-ref").textContent = s.reference;
+  $("#st-time").textContent = tr("sentAt", { time: fmtTime(s.created_at) });
+  const order = ["open", "acknowledged", "dispatched", "resolved"];
+  const reached = s.status === "cancelled" ? -1 : order.indexOf(s.status);
+  $("#st-steps").innerHTML = order.map((k, i) => `<div class="step ${i <= reached ? "done" : ""}">${tr("st_" + k)}</div>`).join("");
+  $("#st-text").textContent = tr("stText_" + s.status, { team: s.team ? tr("team", { team: s.team }) : "" });
+  $("#st-note").hidden = !s.public_note;
+  $("#st-note").textContent = s.public_note || "";
+  $("#st-safe").hidden = !["open", "acknowledged", "dispatched"].includes(s.status);
+}
+async function pollStatus() {
+  if (!S.token) return;
+  try {
+    S.sos = (await getJSON(`/api/public/sos/${encodeURIComponent(S.token)}`)).sos;
+    renderStatus();
+    if (!["open", "acknowledged", "dispatched"].includes(S.sos.status)) clearInterval(S.poll);
+  } catch (err) {
+    if (/not found/i.test(err.message)) { localStorage.removeItem("fg-sos-token"); S.token = null; }
+  }
+}
+async function markSafe() {
+  if (!confirm(tr("safeConfirm"))) return;
+  try {
+    S.sos = (await getJSON(`/api/public/sos/${encodeURIComponent(S.token)}/safe`, { method: "POST", headers: HDR })).sos;
+    renderStatus();
+  } catch (err) { alert(err.message); }
+}
+function newRequest() {
+  localStorage.removeItem("fg-sos-token"); S.token = null; S.sos = null; clearInterval(S.poll);
+  $("#status-panel").hidden = true; $("#start").hidden = false; openSos();
+}
+function openSos() {
+  $("#sos-panel").hidden = false;
+  if (!S.point) locate();
+  $("#sos-panel").scrollIntoView({ behavior: "smooth" });
+}
+function openCamps() {
+  $("#camp-panel").hidden = false;
+  if (S.point) loadCamps(); else { locate(); renderCamps(); }
+  $("#camp-panel").scrollIntoView({ behavior: "smooth" });
+}
+
+/* ---------------- boot ---------------- */
+document.addEventListener("DOMContentLoaded", async () => {
+  $("#lang").value = S.lang;
+  $("#lang").addEventListener("change", (e) => { S.lang = e.target.value; localStorage.setItem("fg-lang", S.lang); applyLang(); });
+  try { S.info = await getJSON("/api/public/info"); } catch (_) { S.info = { enabled: true, needs: {}, levels: {} }; }
+  if (!S.info.enabled) { $("#off").hidden = false; $("#start").hidden = true; }
+  initMap();
+  applyLang();
+  $("#go-sos").addEventListener("click", openSos);
+  $("#go-camp").addEventListener("click", openCamps);
+  $("#locate").addEventListener("click", locate);
+  $("#sos-form").addEventListener("submit", sendSos);
+  $("#sos-form").addEventListener("click", (e) => {
+    const step = e.target.closest("[data-step]");
+    if (!step) return;
+    const input = e.target.closest("form").elements.people;
+    input.value = Math.max(1, Math.min(500, Number(input.value || 1) + Number(step.dataset.step)));
+  });
+  $("#st-safe").addEventListener("click", markSafe);
+  $("#st-new").addEventListener("click", newRequest);
+  const phone = localStorage.getItem("fg-sos-phone");
+  if (phone) $("#sos-form").elements.phone.value = phone;
+  loadAlerts();
+  setInterval(loadAlerts, 60000);
+  if (S.token) { await pollStatus(); if (S.sos) showStatus(); }
+});
+</script>
+</body>
+</html>

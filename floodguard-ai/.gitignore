@@ -1,0 +1,20 @@
+# Runtime data: settings (may contain the Telegram token), database, history
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.vscode/
+.idea/
+
+# Single-file version data folder (users, SOS reports, settings, secret key)
+floodguard_data/
+# Old v1 code dump (superseded by "Flood guard.py")
+floodguard_all_code.txt
+*.log
