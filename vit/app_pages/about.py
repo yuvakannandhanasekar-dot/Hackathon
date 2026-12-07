@@ -1,7 +1,7 @@
 import streamlit as st
 
 from agents.pose_kinematics import MODEL_DIR
-from ui.common import config, qwen_model
+from ui.common import config, qwen_model, render_app_download
 
 st.markdown("**Spot it, explain it, fix it, before the injury.** Record a short clip on any phone; MoveSafe tracks "
             "the body, recognises the movement, measures risky patterns rep by rep, explains them simply and "
@@ -38,6 +38,8 @@ with st.container(border=True):
 cfg = config()
 model = qwen_model()
 pose = sorted(p.name for p in MODEL_DIR.glob("*.task")) if MODEL_DIR.exists() else []
+render_app_download("about")
+
 st.subheader("System status", anchor=False)
 st.table({"Component": ["Qwen (Ollama)", "Pose models", "Router β / Q_MIN", "Risk bands"],
           "Status": [model or "not available - using templates and rule-based plans",

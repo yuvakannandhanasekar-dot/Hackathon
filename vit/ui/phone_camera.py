@@ -31,6 +31,7 @@ _HTML = """
     </div>
     <div class="placeholder">Camera is off</div>
     <div class="count" aria-live="assertive"></div>
+    <div class="depth" aria-hidden="true"><div class="fill"></div><div class="mark"></div><span>depth</span></div>
     <div class="hud"><span class="reps"></span><span class="cue" aria-live="polite"></span></div>
   </div>
   <div class="bar">
@@ -40,6 +41,7 @@ _HTML = """
     <button type="button" class="stop">Stop</button>
   </div>
   <div class="status" role="status"></div>
+  <div class="summary" role="status"></div>
 </div>
 """
 
@@ -66,6 +68,20 @@ button { font: inherit; padding: .5rem 1rem; border-radius: var(--st-button-radi
 button.primary { background: var(--st-primary-color); border-color: var(--st-primary-color); color: #fff; }
 button:disabled { opacity: .45; cursor: default; }
 button.hidden { display: none; }
+.depth { position: absolute; right: .6rem; top: 12%; bottom: 22%; width: 1.1rem; border-radius: .6rem;
+         background: rgba(255,255,255,.18); overflow: hidden; display: none; }
+.depth.on { display: block; }
+.depth .fill { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #f2a33a;
+               transition: height .15s ease-out; }
+.depth .fill.deep { background: #34c759; }
+.depth .mark { position: absolute; left: -2px; right: -2px; height: 3px; background: #fff; top: 40%; }
+.depth span { position: absolute; bottom: -1.4rem; left: 50%; transform: translateX(-50%); font-size: .65rem;
+              color: #ddd; }
+.reps.pop { animation: pop .5s ease-out; }
+@keyframes pop { 0% { transform: scale(1.6); color: #8eeaa1; } 100% { transform: scale(1); } }
+.summary { margin-top: .5rem; padding: .6rem .8rem; border-radius: var(--st-base-radius, .5rem);
+           background: var(--st-secondary-background-color); display: none; font-size: .95rem; }
+.summary.on { display: block; }
 .status { margin-top: .4rem; font-size: .9rem; opacity: .85; min-height: 1.2rem; }
 .status.err { color: var(--st-red-color, #c62828); opacity: 1; }
 """
@@ -74,10 +90,11 @@ _JS = """
 const STATE = new WeakMap();
 
 function say(st, text) {
-  if (!st.speak || !text || !window.speechSynthesis) return;
+  if (!st.speak || !text || !(window.speechSynthesis || window.MoveSafeApp)) return;
   const now = Date.now();
   if (text === st.lastSpoken && now - st.lastSpokenAt < 3000) return;
   st.lastSpoken = text; st.lastSpokenAt = now;
+  if (window.MoveSafeApp && window.MoveSafeApp.speak) { window.MoveSafeApp.speak(text); return; }  // Android app
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 }
@@ -96,12 +113,14 @@ export default function (component) {
   const btnStart = q(".start"), btnFlip = q(".flip"), btnRec = q(".rec"), btnStop = q(".stop");
   const status = q(".status"), countEl = q(".count"), hud = q(".hud");
   const repsEl = q(".reps"), cueEl = q(".cue"), placeholder = q(".placeholder");
+  const depth = q(".depth"), depthFill = q(".depth .fill"), summary = q(".summary");
   if (!video) return;
 
   let st = STATE.get(parentElement);
   if (!st) {
     st = { stream: null, facing: data.facing || "user", seq: 0, waiting: false, sentAt: 0, lastSeq: -1,
-           timer: null, recording: false, lastSpoken: "", lastSpokenAt: 0, grab: document.createElement("canvas") };
+           timer: null, recording: false, lastSpoken: "", lastSpokenAt: 0, grab: document.createElement("canvas"),
+           lastReps: 0, cues: {}, lastCue: "", startedAt: 0 };
     STATE.set(parentElement, st);
   }
   st.trigger = setTriggerValue;
@@ -120,10 +139,28 @@ export default function (component) {
     btnRec.textContent = `Record ${data.seconds} s and analyse`;
     placeholder.style.display = on ? "none" : "";
     hud.classList.toggle("hidden", mode !== "coach" || !on);
+    depth.classList.toggle("on", mode === "coach" && on);
     mirror.classList.toggle("flipped", st.facing === "user");
   };
 
-  function stopCamera() {
+  function showSummary() {
+    if (mode !== "coach" || !st.startedAt) return;
+    const mins = ((Date.now() - st.startedAt) / 60000).toFixed(1);
+    const cues = Object.entries(st.cues).sort((a, b) => b[1] - a[1]);
+    summary.innerHTML = "";
+    const h = document.createElement("strong");
+    h.textContent = `Session: ${st.lastReps} reps in ${mins} min`;
+    summary.appendChild(h);
+    const p = document.createElement("div");
+    p.textContent = cues.length ? "Cues you got: " + cues.map(([c, n]) => `${c} ×${n}`).join(" · ")
+                                : "No form cues. Nice and steady!";
+    summary.appendChild(p);
+    summary.classList.add("on");
+    st.startedAt = 0;
+  }
+
+  function stopCamera(quiet) {
+    if (!quiet) showSummary();
     if (st.timer) { clearInterval(st.timer); st.timer = null; }
     if (st.stream) st.stream.getTracks().forEach((t) => t.stop());
     st.stream = null; st.waiting = false;
@@ -138,7 +175,7 @@ export default function (component) {
                 "(start.bat prints it) and accept the certificate warning.", true);
       return false;
     }
-    stopCamera();
+    stopCamera(true);      // switching cameras keeps the session going
     try {
       st.stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -154,7 +191,11 @@ export default function (component) {
     await video.play().catch(() => {});
     setStatus(mode === "coach" ? "Stand back so your whole body is in view, then squat."
                                : "Prop the phone up, step back so your whole body is in view.");
-    if (mode === "coach") st.timer = setInterval(tick, 40);
+    if (mode === "coach") {
+      st.timer = setInterval(tick, 40);
+      if (!st.startedAt) { st.startedAt = Date.now(); st.cues = {}; st.lastCue = ""; }
+      summary.classList.remove("on");
+    }
     refreshButtons();
     return true;
   }
@@ -198,6 +239,16 @@ export default function (component) {
       }
     }
     repsEl.textContent = `Reps ${r.reps ?? 0}`;
+    if ((r.reps ?? 0) > st.lastReps) {
+      repsEl.classList.remove("pop"); void repsEl.offsetWidth; repsEl.classList.add("pop");
+      if (navigator.vibrate) navigator.vibrate(60);
+    }
+    st.lastReps = r.reps ?? 0;
+    const dv = Math.max(0, Math.min(1, (r.drop || 0) / 0.25));     // 0 standing .. 1 very deep
+    depthFill.style.height = `${dv * 100}%`;
+    depthFill.classList.toggle("deep", (r.drop || 0) >= 0.10);
+    if (r.cue && !r.cue.startsWith("Good") && r.cue !== st.lastCue) st.cues[r.cue] = (st.cues[r.cue] || 0) + 1;
+    st.lastCue = r.cue || "";
     const cue = r.person === false ? "Step into the frame" : (r.cue || (r.reps ? "" : "Squat when ready"));
     cueEl.textContent = cue;
     cueEl.className = "cue " + (cue.startsWith("Good") ? "good" : (r.cue || r.person === false) ? "bad" : "");
@@ -255,7 +306,7 @@ export default function (component) {
       fr.readAsDataURL(blob);
     });
     st.recording = false;
-    stopCamera();
+    stopCamera(true);
     setStatus("Clip sent. The analysis appears below.");
     st.trigger("clip", { b64, mime: blob.type, duration, w: video.videoWidth, h: video.videoHeight, at: Date.now() });
   }

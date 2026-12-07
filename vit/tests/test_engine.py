@@ -177,3 +177,15 @@ def test_experts_never_raise(name):
     out = expert(seq, broken)
     assert out["applicable"] is False and out["reason"]
     assert expert(seq, {"movement": "squat", "events": []})["applicable"] is False
+
+
+def test_frame_image_marks_flagged_frame():
+    from agents.annotate import frame_image
+    an = analyse_sample(make_sample("squat_valgus_front"))
+    f = next(f for f in an.report["flags"] if f["id"] == "dynamic_knee_valgus")
+    img = frame_image(an, f["frame"])
+    assert img.ndim == 3 and img.shape[2] == 3
+    red = (img[:, :, 0] > 200) & (img[:, :, 1] < 90) & (img[:, :, 2] < 90)   # RGB red joints/banner
+    assert red.sum() > 50
+    calm = frame_image(an, 0)
+    assert ((calm[:, :, 0] > 200) & (calm[:, :, 1] < 90) & (calm[:, :, 2] < 90)).sum() < red.sum()

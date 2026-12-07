@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import streamlit as st
 
-from ui.common import render_result, run_analysis
+from ui.common import in_android_app, render_app_download, render_result, run_analysis
 from ui.phone_camera import phone_camera
 
 MOVES = {"auto": "Auto-detect", "squat": "Squat", "landing": "Jump-landing", "run": "Running"}
@@ -45,7 +45,8 @@ def on_frame() -> None:
     _, state = coach.process(frame)
     st.session_state.pc_result = {"seq": payload["seq"], "lm": state.get("lm"), "hot": state.get("hot", []),
                                   "cue": state["cue"], "reps": state["reps"], "view": state["view"],
-                                  "person": state["person"]}
+                                  "person": state["person"], "drop": state.get("drop", 0.0),
+                                  "phase": state.get("phase", "up")}
 
 
 def on_clip() -> None:
@@ -71,7 +72,7 @@ def live_coach_panel(speak: bool) -> None:
 
 
 if source == "device":
-    if not camera_allowed_here():
+    if not camera_allowed_here() and not in_android_app():
         host = urlparse(st.context.url or "").hostname or "LAPTOP-IP"
         st.warning(f"Phones only allow the camera on a secure page. Start MoveSafe with `start.bat` "
                    f"(it turns on HTTPS), then open **https://{host}:8777** and accept the certificate "
@@ -101,6 +102,7 @@ if source == "device":
                    "Frames are processed on the laptop and never saved.")
         live_coach_panel(speak)
         st.button("Reset rep count", icon=":material/restart_alt:", on_click=reset_coach, key="pc_reset")
+        render_app_download("live")
     else:
         st.caption("Prop the phone at hip height 2–3 m away with your whole body in view. Do 3 or more reps. "
                    "The clip is analysed on the laptop, then deleted.")

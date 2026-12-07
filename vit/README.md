@@ -53,6 +53,28 @@ Recording tips (the app checks these and tells you what to fix):
 - Good light. Hold the phone still or prop it up.
 - Do 3 or more reps. Squats and landings work best from the **front**. For landing mechanics, squat depth and running, film from the **side**.
 
+### Android app
+
+`android/dist/MoveSafe.apk` is a small native app (52 KB, Android 7+) that opens MoveSafe full screen. It adds:
+- **Find MoveSafe on this Wi-Fi**, which scans for the laptop on port 8777, plus saved addresses.
+- The camera without per-visit browser prompts, and the screen kept on.
+- Spoken cues through Android text-to-speech (Android's built-in browser view has no speech of its own).
+- File upload from the gallery, and an error screen with fixes when the laptop can't be reached.
+
+The pose tracking, experts and Qwen still run on the laptop, so run `start.bat` first.
+
+To install: on the phone, open MoveSafe in the browser, go to **How it works → Download the Android app**, then allow installs from the browser. Alternatively, copy the APK over USB.
+
+The laptop's self-signed certificate is accepted only for private network addresses (10.x, 172.16–31.x, 192.168.x). It is pinned the first time the app connects (trust on first use). If you re-create the certificate, tap **Forget saved laptop** in the app.
+
+Rebuild after changes (offline, no Gradle; needs a JDK and the Android SDK build-tools):
+
+```
+.venv/Scripts/python android/build_apk.py
+```
+
+The APK is signed with the standard Android debug key, which is fine for your own phones. Publishing to the Play Store would need a release key.
+
 ### IP camera or laptop webcam
 
 **Live coach → IP camera or laptop webcam** reads a webcam or an IP-camera URL (for example the phone app *IP Webcam*) on the laptop.
@@ -63,6 +85,14 @@ There is also a desktop version with optional voice:
 python -m live.live_coach --source 0                         # webcam
 python -m live.live_coach --source http://PHONE-IP:8080/video
 ```
+
+### Interactive results
+
+- **Risk gauge.** The score sits on a green, amber and red dial.
+- **Explore tab.** Scrub through the clip frame by frame with a slider, step buttons or "jump to" chips for each rep and finding. The skeleton is redrawn from the landmarks with the live joint angles. An angle chart shows the screening line, shades the flagged reps and marks the current frame; click a point to jump there.
+- **Show me frame by frame.** This button on each finding opens the explorer in a dialog at the worst frame.
+- **Plan.** Tick off exercises with a daily progress bar, and swap any exercise for another library exercise that targets the same pattern.
+- **Live coach.** A depth meter shows how low you are and where a rep counts. The rep counter pops (and the phone vibrates) on every rep, and stopping shows a session summary with the cues you received.
 
 ## How it works
 
@@ -98,6 +128,8 @@ video ─► Capture-quality gate ─► Pose + kinematics ─► Movement class
 | `live/` | Real-time squat coach |
 | `ui/phone_camera.py` | Browser camera component: live frames to the coach, or a recorded clip to the pipeline |
 | `tools/make_cert.py` | Self-signed HTTPS certificate for phone camera access |
+| `ui/explore.py` | Frame-by-frame explorer: time scrubber, skeleton view, angle chart with screening line |
+| `android/` | Android app (Java WebView wrapper), offline build script and the built APK |
 | `storage/` | SQLite sessions and flags (`data/movesafe.db`, or set `MOVESAFE_DB`) |
 | `data/exercises.json` | 35 corrective exercises covering all 15 flags |
 | `samples/` | Labelled landmark files for building without a camera (`python samples/export_samples.py --all`) |

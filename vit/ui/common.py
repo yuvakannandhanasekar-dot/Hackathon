@@ -133,15 +133,30 @@ def render_risk_card(result: dict) -> None:
     lvl = r["risk_level"]
     with st.container(border=True):
         st.markdown(f"### :{LEVEL_COLOR[lvl]}[{LEVEL_ICON[lvl]} {lvl.title()} risk]")
+        st.echarts_chart({
+            "series": [{
+                "type": "gauge", "startAngle": 200, "endAngle": -20, "min": 0, "max": 1, "radius": "95%",
+                "center": ["50%", "62%"], "splitNumber": 4,
+                "axisLine": {"lineStyle": {"width": 14, "color": [[0.35, "#2e9d5b"], [0.60, "#f2a33a"],
+                                                                   [1, "#d64545"]]}},
+                "pointer": {"width": 5, "length": "62%"}, "progress": {"show": False},
+                "axisTick": {"show": False}, "splitLine": {"length": 10, "distance": -14},
+                "axisLabel": {"show": False},
+                "detail": {"valueAnimation": True, "formatter": "{value}", "offsetCenter": [0, "30%"],
+                           "fontSize": 26},
+                "title": {"offsetCenter": [0, "56%"]},
+                "data": [{"value": round(float(r["score"]), 2), "name": "risk score"}],
+            }],
+        }, height=210, key=f"gauge_{id(result)}",
+            alt=f"Risk gauge at {r['score']:.2f}: green below 0.35, amber to 0.60, red above")
         with st.container(horizontal=True):
-            st.metric("Risk score", f"{r['score']:.2f}", help="0 = no risky pattern, 1 = strong patterns. "
-                      "Low < 0.35 ≤ Moderate < 0.60 ≤ High.", border=True)
             st.metric("Confidence", f"{r['confidence']:.0%}", help="Landmark visibility × how consistently "
                       "the pattern repeats across reps.", border=True)
             st.metric(MOVEMENT_LABELS[r["movement"]], f"{r['n_reps']} {'strides' if r['movement'] == 'run' else 'reps'}",
                       help=an.movement.get("reason", ""), border=True)
             if r.get("cadence_spm"):
                 st.metric("Cadence", f"{r['cadence_spm']:.0f} spm", border=True)
+        st.caption("Risk score: 0 = no risky pattern, 1 = strong patterns. Low < 0.35 ≤ Moderate < 0.60 ≤ High.")
         st.caption(f"{r['view'].title()} view · analysed in {an.timings.get('total', 0):.1f} s · "
                    "screening aid, not a diagnosis")
     for w in an.quality.get("warnings", []):
@@ -175,8 +190,9 @@ def render_router(result: dict) -> None:
             st.markdown(f"- {s['label']}: {s['reason']}")
 
 
-def render_flags(result: dict) -> None:
+def render_flags(result: dict, key: str = "an") -> None:
     r = result["analysis"].report
+    fps = result["analysis"].seq.fps
     if not r["flags"]:
         st.success("No consistent risky pattern found in this clip.", icon=":material/thumb_up:")
     for i, f in enumerate(r["flags"]):
@@ -189,6 +205,10 @@ def render_flags(result: dict) -> None:
             if img is not None:
                 st.image(img, alt=f"Keyframe of {f['label'].lower()} at {f['t']:.2f} seconds, {f['value']}",
                          width="stretch")
+            if st.button("Show me frame by frame", icon=":material/frame_inspect:", key=f"{key}_show_{i}"):
+                from ui.explore import explore_dialog
+                st.session_state[f"{key}_dlg_ex_t"] = round(int(f.get("frame", 0)) / fps, 4)
+                explore_dialog(result, f"{key}_dlg", f["label"])
     if r["occasional"]:
         with st.expander("Occasional patterns (seen in fewer than 2 of 3 reps)"):
             for f in r["occasional"]:
@@ -218,21 +238,57 @@ def render_explanation(result: dict) -> None:
     st.caption(f"{e['disclaimer']} · Source: {e['source']}")
 
 
-def render_plan(result: dict) -> None:
+def render_plan(result: dict, key: str = "an") -> None:
+    from agents.exercise_planner import _card, _schedule, by_id
+
     plan = result.get("plan")
     if not plan:
         return
-    for ex in plan["exercises"]:
+    flags = result["analysis"].report["flags"]
+    level = profile()["level"]
+    tag = result.get("saved_id") or id(result)
+    exercises = plan["exercises"]
+
+    def swap(idx: int) -> None:
+        lib = by_id()
+        cur = exercises[idx]
+        in_plan = {e["id"] for e in exercises}
+        want = set(lib[cur["id"]]["targets"]) & ({f["id"] for f in flags} or set(lib[cur["id"]]["targets"]))
+        pool = [e for e in lib.values() if e["id"] not in in_plan and set(e["targets"]) & want]
+        pool = [e for e in pool if level in e["levels"]] or pool
+        if not pool:
+            st.toast("No other library exercise targets this pattern.", icon=":material/info:")
+            return
+        seen = st.session_state.setdefault(f"{key}_swapped_{tag}", [])
+        fresh = [e for e in pool if e["id"] not in seen] or pool
+        new = fresh[0]
+        seen.append(cur["id"])
+        exercises[idx] = _card(new, flags)
+        plan.update(_schedule(exercises))
+        st.toast(f"Swapped in {new['name']}", icon=":material/swap_horiz:")
+
+    done_keys = [f"{key}_done_{tag}_{ex['id']}" for ex in exercises]
+    done = sum(bool(st.session_state.get(k)) for k in done_keys)
+    st.progress(done / len(exercises), text=f"Today: {done} of {len(exercises)} exercises done")
+    if done == len(exercises):
+        st.success("All done for today. Re-test in two weeks to see your progress.", icon=":material/celebration:")
+    for idx, (ex, dk) in enumerate(zip(exercises, done_keys)):
         with st.container(border=True):
-            st.markdown(f"**{ex['name']}** · {ex['sets']} × {ex['reps']}")
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.markdown(f"**{ex['name']}** · {ex['sets']} × {ex['reps']}")
+                st.space("stretch")
+                st.checkbox("Done", key=dk)
             st.markdown(f":material/campaign: *{ex['cue']}*")
             st.caption(ex["why"])
             if ex.get("targets_flags"):
                 st.caption("Targets: " + ", ".join(ex["targets_flags"]))
-            with st.expander("How to do it"):
-                for n, step in enumerate(ex["how"], 1):
-                    st.markdown(f"{n}. {step}")
-                st.markdown(f"**Easier:** {ex['regression']}  \n**Harder:** {ex['progression']}")
+            with st.container(horizontal=True):
+                with st.popover("How to do it", icon=":material/menu_book:"):
+                    for n, step in enumerate(ex["how"], 1):
+                        st.markdown(f"{n}. {step}")
+                    st.markdown(f"**Easier:** {ex['regression']}  \n**Harder:** {ex['progression']}")
+                st.button("Swap exercise", icon=":material/swap_horiz:", key=f"{key}_swap_{tag}_{idx}",
+                          on_click=swap, args=(idx,))
     with st.container(border=True):
         st.markdown("**Two-week plan**")
         st.markdown(f"**Week 1.** {plan['week1']}")
@@ -273,17 +329,22 @@ def render_result(result: dict, key: str) -> None:
     if an.status != "ok":
         render_rejection(an)
         return
+    from ui.explore import render_explore
+
     render_risk_card(result)
     render_replay(result)
-    findings, explain, plan, experts = st.tabs(["Findings", "Explanation", "Plan", "Experts"])
+    findings, explore, explain, plan, experts = st.tabs(
+        ["Findings", "Explore", "Explanation", "Plan", "Experts"])
     with findings:
-        render_flags(result)
+        render_flags(result, key)
         render_cadence(result)
+    with explore:
+        render_explore(result, key)
     coach(result)   # Qwen explanation + plan (fallbacks if Qwen is off), then save
     with explain:
         render_explanation(result)
     with plan:
-        render_plan(result)
+        render_plan(result, key)
     with experts:
         render_router(result)
     p = profile()
@@ -294,3 +355,24 @@ def render_result(result: dict, key: str) -> None:
                            key=f"{key}_report")
         if result.get("saved_id"):
             st.caption(f":material/save: Saved as session #{result['saved_id']} for {p['user']}")
+
+
+APK_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "android", "dist", "MoveSafe.apk")
+
+
+def in_android_app() -> bool:
+    return "MoveSafeApp" in (st.context.headers.get("User-Agent") or "")
+
+
+def render_app_download(key: str) -> None:
+    """Offer the Android app (built by android/build_apk.py) for download straight to the phone."""
+    if in_android_app() or not os.path.exists(APK_PATH):
+        return
+    with st.container(border=True):
+        st.markdown("**MoveSafe for Android** · full-screen app with the camera, spoken cues and automatic "
+                    "laptop discovery. The analysis still runs on this laptop.")
+        with open(APK_PATH, "rb") as fh:
+            st.download_button("Download the Android app (APK)", fh.read(), file_name="MoveSafe.apk",
+                               mime="application/vnd.android.package-archive", icon=":material/android:",
+                               key=f"{key}_apk")
+        st.caption("Open this page on the phone, download, then allow installing from your browser when Android asks.")

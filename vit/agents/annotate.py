@@ -213,3 +213,28 @@ def keyframe(an: Analysis, flag: dict, video_path: str | Path | None = None) -> 
     _label(frame, f"{flag['value']}  |  rep {flag['reps'][-1] if flag['reps'] else '-'}  |  t={flag['t']:.2f}s",
            (8, 52), WHITE, 0.5, (40, 40, 40))
     return cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+
+def event_centre(ev: dict) -> int:
+    """The frame that best represents a rep: squat bottom, landing max knee bend, running contact."""
+    return int(ev.get("i_bottom", ev.get("i_max", ev.get("i_contact", 0))))
+
+
+def frame_image(an: Analysis, i: int, height: int = 560) -> np.ndarray:
+    """RGB skeleton-only image of frame ``i`` (video is never kept) with angles and flagged joints."""
+    seq = an.seq
+    i = int(np.clip(i, 0, seq.T - 1))
+    w = int(round(height * max(0.4, min(2.0, seq.aspect))))
+    img = _canvas(w, height)
+    hot: set[int] = set()
+    active = []
+    for a, b, f in _flag_windows(an):
+        if a <= i <= b:
+            hot |= set(joints_for(f))
+            active.append(f["label"])
+    draw_pose(img, seq.lm[i], hot, 1.1)
+    _angle_labels(img, seq, i, seq.view)
+    _label(img, f"t = {i / seq.fps:.2f} s   frame {i + 1}/{seq.T}", (8, 22), WHITE, 0.5, (40, 40, 40))
+    for k, text in enumerate(dict.fromkeys(active)):
+        _label(img, text, (8, 50 + 26 * k), WHITE, 0.5, RED)
+    return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
