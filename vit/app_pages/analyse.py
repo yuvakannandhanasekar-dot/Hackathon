@@ -1,8 +1,6 @@
 import streamlit as st
 
-from ui.common import (coach, render_cadence, render_explanation, render_flags, render_plan, render_rejection,
-                       render_replay, render_risk_card, render_router, run_analysis, sample_options)
-from ui.report import build_report
+from ui.common import render_result, run_analysis, sample_options
 
 MOVES = {"auto": "Auto-detect", "squat": "Squat", "landing": "Jump-landing", "run": "Running"}
 VIEWS = {"auto": "Auto-detect", "front": "Front", "side": "Side"}
@@ -37,31 +35,6 @@ if go:
 
 result = st.session_state.get("result")
 if result:
-    an = result["analysis"]
-    if an.status != "ok":
-        render_rejection(an)
-    else:
-        render_risk_card(result)
-        render_replay(result)
-        tab_names = ["Findings", "Explanation", "Plan", "Experts"]
-        findings, explain, plan, experts = st.tabs(tab_names)
-        with findings:
-            render_flags(result)
-            render_cadence(result)
-        coach(result)   # Qwen explanation + plan (fallbacks if Qwen is off), then save
-        with explain:
-            render_explanation(result)
-        with plan:
-            render_plan(result)
-        with experts:
-            render_router(result)
-        p = st.session_state.profile
-        with st.container(horizontal=True):
-            st.download_button("Printable report", build_report(p["user"], an.report, result["explanation"],
-                                                                result["plan"]),
-                               file_name="movesafe_report.html", mime="text/html", icon=":material/print:",
-                               key="an_report")
-            if result.get("saved_id"):
-                st.caption(f":material/save: Saved as session #{result['saved_id']} for {p['user']}")
+    render_result(result, key="an")
 elif not go:
     st.info("Upload a clip, or pick a demo clip to see MoveSafe in action.", icon=":material/info:")

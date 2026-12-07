@@ -6,6 +6,7 @@ scipy>=1.11
 streamlit>=1.68
 ollama>=0.4
 PyYAML>=6.0
+cryptography>=42      # self-signed HTTPS certificate so phones can use their camera
 pytest>=8.0
 # Optional: spoken cues in the desktop live coach (python -m live.live_coach)
 # pyttsx3>=2.90

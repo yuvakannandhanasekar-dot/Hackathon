@@ -1,7 +1,7 @@
 """MoveSafe - phone-camera movement screening (Streamlit entrypoint).
 
-Run:  streamlit run app.py --server.address 0.0.0.0
-Then open http://LAPTOP-IP:8501 on a phone on the same Wi-Fi.
+Run:  start.bat   (HTTPS on port 8777, so phones can use their camera)
+Then open the printed https://LAPTOP-IP:8777 address on a phone on the same Wi-Fi.
 """
 import sys
 from pathlib import Path
@@ -44,8 +44,8 @@ page = st.navigation(
                 help="Upload or record a 5-10 s squat, jump-landing or running clip and get a risk card, "
                      "annotated replay, explanation and exercise plan."),
         st.Page("app_pages/live.py", title="Live coach", icon=":material/sports_gymnastics:",
-                help="Real-time skeleton, rep counter and cues during squats, using a phone IP camera "
-                     "or the laptop webcam."),
+                help="Real-time skeleton, rep counter and cues during squats from this phone's camera, "
+                     "or record a clip on the phone and analyse it."),
         st.Page("app_pages/history.py", title="Progress", icon=":material/monitoring:",
                 help="Your saved sessions, before/after comparison and questions about your progress."),
         st.Page("app_pages/about.py", title="How it works", icon=":material/info:",

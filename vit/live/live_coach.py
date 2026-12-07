@@ -154,7 +154,8 @@ class LiveSquatCoach:
         self._hud(frame, show or ("Squat when ready" if self.reps == 0 else ""), col)
         cv2.putText(frame, f"Reps: {self.reps}", (w - 170, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.1, WHITE, 3, cv2.LINE_AA)
         cv2.putText(frame, f"{view} view", (w - 170, 70), cv2.FONT_HERSHEY_SIMPLEX, 0.6, WHITE, 1, cv2.LINE_AA)
-        state.update(reps=self.reps, cue=show, view=view, phase=self.phase, drop=round(drop, 3))
+        state.update(reps=self.reps, cue=show, view=view, phase=self.phase, drop=round(drop, 3),
+                     lm=np.round(self.ema[:, [0, 1, 3]], 4).tolist(), hot=sorted(hot))
         return frame, state
 
     @staticmethod

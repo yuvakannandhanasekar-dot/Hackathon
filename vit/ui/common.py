@@ -50,7 +50,7 @@ def profile() -> dict:
 
 # --------------------------------------------------------------------------- analysis
 def run_analysis(source: str, *, upload=None, sample: str | None = None,
-                 movement: str | None, view: str | None) -> dict:
+                 movement: str | None, view: str | None, duration_s: float | None = None) -> dict:
     """Run the full pipeline with progress steps; returns a result dict for session state.
 
     Uploaded video is written to a temp file, analysed, annotated, then deleted:
@@ -60,7 +60,7 @@ def run_analysis(source: str, *, upload=None, sample: str | None = None,
 
     out: dict = {"source": source, "created": time.time(), "explanation": None, "plan": None, "saved_id": None}
     with st.status("Analysing your movement", expanded=True) as status:
-        if source == "upload":
+        if source in ("upload", "camera"):
             suffix = os.path.splitext(upload.name)[1] or ".mp4"
             fd, path = tempfile.mkstemp(suffix=suffix, prefix="movesafe_")
             try:
@@ -68,7 +68,7 @@ def run_analysis(source: str, *, upload=None, sample: str | None = None,
                     fh.write(upload.getbuffer())
                 st.write(":material/accessibility_new: Tracking 33 body landmarks per frame")
                 bar = st.progress(0.0, text="Pose tracking")
-                an, scan = analyse_video(path, movement=movement, view=view,
+                an, scan = analyse_video(path, movement=movement, view=view, duration_s=duration_s,
                                          progress=lambda p: bar.progress(p, text=f"Pose tracking {p:.0%}"))
                 bar.empty()
                 if an.status == "ok":
@@ -263,3 +263,34 @@ def flags_table(rows: list[dict]) -> pd.DataFrame:
 
 def config() -> dict:
     return load_config()
+
+
+def render_result(result: dict, key: str) -> None:
+    """Risk card, replay, tabs (findings, explanation, plan, experts) and report download."""
+    from ui.report import build_report
+
+    an = result["analysis"]
+    if an.status != "ok":
+        render_rejection(an)
+        return
+    render_risk_card(result)
+    render_replay(result)
+    findings, explain, plan, experts = st.tabs(["Findings", "Explanation", "Plan", "Experts"])
+    with findings:
+        render_flags(result)
+        render_cadence(result)
+    coach(result)   # Qwen explanation + plan (fallbacks if Qwen is off), then save
+    with explain:
+        render_explanation(result)
+    with plan:
+        render_plan(result)
+    with experts:
+        render_router(result)
+    p = profile()
+    with st.container(horizontal=True):
+        st.download_button("Printable report", build_report(p["user"], an.report, result["explanation"],
+                                                            result["plan"]),
+                           file_name="movesafe_report.html", mime="text/html", icon=":material/print:",
+                           key=f"{key}_report")
+        if result.get("saved_id"):
+            st.caption(f":material/save: Saved as session #{result['saved_id']} for {p['user']}")

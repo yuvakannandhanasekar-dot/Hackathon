@@ -88,8 +88,13 @@ class VideoScan:
 
 
 def scan_video(path: str | Path, cfg: dict | None = None, model: str | None = None,
-               progress: Callable[[float], None] | None = None) -> VideoScan:
-    """Decode a video once: pose landmarks + quality statistics per frame."""
+               progress: Callable[[float], None] | None = None,
+               duration_s: float | None = None) -> VideoScan:
+    """Decode a video once: pose landmarks + quality statistics per frame.
+
+    ``duration_s`` is the real clip length when the container's frame rate is
+    unreliable (browser MediaRecorder WebM often reports 1000 fps or none).
+    """
     import cv2
 
     cfg = cfg or load_config()
@@ -99,7 +104,7 @@ def scan_video(path: str | Path, cfg: dict | None = None, model: str | None = No
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     if not (1.0 <= fps <= 480.0):
         fps = 30.0
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    total = max(0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0))   # WebM from browsers reports -1
     target_w = cfg["pose"]["frame_width"]
 
     landmarker = create_landmarker(model or cfg["pose"]["upload_model"], cfg=cfg)
@@ -147,6 +152,8 @@ def scan_video(path: str | Path, cfg: dict | None = None, model: str | None = No
 
     if i == 0:
         raise ValueError("The video has no readable frames.")
+    if duration_s and duration_s > 0.5:
+        fps = min(120.0, max(5.0, i / duration_s))
     return VideoScan(np.array(lms), np.array(present, bool), float(fps), w, h,
                      np.array(bright), np.array(sharp), np.array(shake), size)
 

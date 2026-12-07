@@ -19,8 +19,10 @@ Any OS:
 ```
 python -m venv .venv
 .venv/Scripts/pip install -r requirements.txt      # macOS/Linux: .venv/bin/pip
-.venv/Scripts/streamlit run app.py --server.address 0.0.0.0
+.venv/Scripts/streamlit run app.py --server.address 0.0.0.0 --server.port 8777
 ```
+
+(Plain HTTP works on the laptop itself. Phones need HTTPS for the camera: see below.)
 
 The MediaPipe pose models (about 10 MB) download into `models/` on the first analysis.
 
@@ -34,16 +36,26 @@ The model is chosen in `config.yaml` → `llm.model`. Fallbacks are tried in ord
 
 ### Use it from a phone
 
-Connect the phone and the laptop to the same Wi-Fi, then open `http://<laptop-ip>:8501` on the phone. `start.bat` prints this address. On **Analyse**, choose *Upload video* and record straight from the camera.
+`start.bat` serves MoveSafe over **HTTPS**, because phone browsers only allow web pages to use the camera on `https://`. It creates a self-signed certificate with `tools/make_cert.py` and prints the address to open, for example `https://192.168.1.20:8777`.
+
+1. Connect the phone to the same Wi-Fi as the laptop and open that address.
+2. The phone warns once that the connection is not private, because the certificate is self-signed. Tap **Advanced → Proceed**. Traffic stays on your Wi-Fi.
+3. If Windows asks whether Python may accept connections on private networks, allow it.
+
+**Live coach → This phone's camera** has two modes:
+- **Live squat coach.** The phone shows its own camera preview and sends a small frame to the laptop each time the previous one has been processed, about 4–8 frames a second. The laptop runs MediaPipe and the coach, then sends back only the skeleton, rep count and cue, which the phone draws over the preview and speaks aloud. You can switch between the front and back camera.
+- **Record and analyse.** After a countdown so you can prop the phone up, it records 4–15 s and sends the clip to the laptop. The clip then goes through the same full analysis as an upload, and only the angles and flags are kept.
+
+On **Analyse**, *Upload video* still opens the phone's camera app or gallery.
 
 Recording tips (the app checks these and tells you what to fix):
 - Whole body in frame, feet included, with the phone at hip height about 3 m away.
 - Good light. Hold the phone still or prop it up.
 - Do 3 or more reps. Squats and landings work best from the **front**. For landing mechanics, squat depth and running, film from the **side**.
 
-### Live coach
+### IP camera or laptop webcam
 
-The **Live coach** page streams a webcam or an IP-camera URL (for example the phone app *IP Webcam*) and gives real-time squat cues.
+**Live coach → IP camera or laptop webcam** reads a webcam or an IP-camera URL (for example the phone app *IP Webcam*) on the laptop.
 
 There is also a desktop version with optional voice:
 
@@ -84,6 +96,8 @@ video ─► Capture-quality gate ─► Pose + kinematics ─► Movement class
 | `agents/` | Perception (`pose_kinematics`, `kinematics`), `capture_quality`, `movement_classifier`, `router`, `experts/`, `risk_coordinator`, Qwen agents (`coach_explainer`, `exercise_planner`, `progress_agent`), `templates` (EN/HI/TA), `annotate`, `synth` (synthetic test clips), `pipeline` |
 | `app.py`, `app_pages/`, `ui/` | Streamlit app: Analyse, Live coach, History & progress, How it works |
 | `live/` | Real-time squat coach |
+| `ui/phone_camera.py` | Browser camera component: live frames to the coach, or a recorded clip to the pipeline |
+| `tools/make_cert.py` | Self-signed HTTPS certificate for phone camera access |
 | `storage/` | SQLite sessions and flags (`data/movesafe.db`, or set `MOVESAFE_DB`) |
 | `data/exercises.json` | 35 corrective exercises covering all 15 flags |
 | `samples/` | Labelled landmark files for building without a camera (`python samples/export_samples.py --all`) |
@@ -104,7 +118,7 @@ video ─► Capture-quality gate ─► Pose + kinematics ─► Movement class
 
 ## Privacy
 
-Uploaded video goes to a temporary file that is deleted right after the analysis. Only the angles, flags and scores are stored. Everything, including Qwen, runs on your own machine.
+Uploaded or phone-recorded video goes to a temporary file that is deleted right after the analysis. Live-coach frames are processed in memory and dropped. Only the angles, flags and scores are stored. Everything, including Qwen, runs on your own machine.
 
 ## Tests
 

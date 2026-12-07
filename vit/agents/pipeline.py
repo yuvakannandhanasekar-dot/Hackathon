@@ -61,10 +61,11 @@ def analyse_landmarks(lm: np.ndarray, present: np.ndarray, fps: float, aspect: f
 
 
 def analyse_video(path: str | Path, *, movement: str | None = None, view: str | None = None,
-                  cfg: dict | None = None, progress: Callable[[float], None] | None = None) -> tuple[Analysis, VideoScan]:
+                  cfg: dict | None = None, progress: Callable[[float], None] | None = None,
+                  duration_s: float | None = None) -> tuple[Analysis, VideoScan]:
     cfg = cfg or load_config()
     t0 = time.perf_counter()
-    scan = scan_video(path, cfg, progress=progress)
+    scan = scan_video(path, cfg, progress=progress, duration_s=duration_s)
     t_pose = time.perf_counter() - t0
     res = analyse_landmarks(scan.lm, scan.present, scan.fps, scan.aspect, clip_id=Path(path).stem,
                             movement=movement, view=view, cfg=cfg,
