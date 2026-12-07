@@ -1,0 +1,84 @@
+# MoveSafe configuration: thresholds, router priors and model settings.
+# Thresholds are screening heuristics taken from published 2D screening criteria
+# (LESS, frontal plane projection angle). They are starting points, not
+# diagnostic cut-offs: tune them on your own labelled clips.
+
+pose:
+  frame_width: 640            # frames are resized to this width before pose
+  upload_model: full          # full | lite | heavy  (MediaPipe Pose Landmarker)
+  live_model: lite
+  min_detection_confidence: 0.5
+  min_tracking_confidence: 0.5
+  smoothing_window: 7         # Savitzky-Golay window (frames, odd)
+  smoothing_poly: 2
+  max_gap_frames: 8           # interpolate missing pose for gaps up to this many frames
+
+capture_quality:
+  min_duration_s: 2.0
+  max_duration_s: 30.0
+  min_fps: 20
+  min_brightness: 60          # mean grey level 0-255
+  min_sharpness: 25           # Laplacian variance on the downscaled frame
+  max_shake_px: 6.0           # median frame-to-frame camera shift
+  min_body_visible: 0.80      # share of frames with the whole body in frame
+  side_view_ratio: 0.35       # shoulder width / torso height below this = side view
+
+classifier:
+  squat_min_depth: 0.06       # hip travel as a share of body height
+  flight_min_height: 0.04     # both ankles this far above ground = flight
+  run_min_ankle_amp: 0.05
+  run_max_ankle_corr: -0.2
+
+router:
+  beta: 3.0
+  q_min: 0.5
+  experts:
+    knee_alignment: {movements: [squat, landing], views: [front], parts: [hip, knee, ankle], prior: 0.40}
+    landing_mech:   {movements: [landing], views: [side], parts: [shoulder, hip, knee, ankle], prior: 0.40}
+    trunk_hip:      {movements: [squat, landing, run], views: [front], parts: [shoulder, hip], prior: 0.30}
+    squat_tech:     {movements: [squat], views: [side, front], parts: [shoulder, hip, knee, ankle, heel], prior: 0.35}
+    running_gait:   {movements: [run], views: [side], parts: [hip, knee, ankle, heel], prior: 0.45}
+    symmetry:       {movements: [squat, landing], views: [front], parts: [hip, knee, ankle], prior: 0.25}
+
+thresholds:
+  knee_alignment:
+    fppa_deg: 10.0            # FPPA above this = dynamic knee valgus
+    fppa_span: 15.0           # degrees above threshold that reach severity 1.0
+    knee_ankle_ratio: 0.80    # knee separation / ankle separation below this
+  landing_mech:
+    knee_flex_ic_deg: 30.0    # LESS: knee flexion at initial contact below 30 deg
+    knee_disp_deg: 45.0       # knee flexion displacement after contact below 45 deg
+    trunk_flex_deg: 10.0      # trunk flexion at max knee flexion below this = upright
+  trunk_hip:
+    trunk_lean_deg: 10.0
+    pelvic_drop_deg: 5.0
+    hip_shift_frac: 0.10      # blueprint starter is 0.05; raised for phone-video noise
+  squat_tech:
+    heel_rise_frac: 0.02      # share of body height
+    trunk_shin_diff_deg: 15.0
+    min_depth_knee_flex_deg: 75.0
+  running_gait:
+    overstride_frac: 0.15     # ankle ahead of hip at contact, share of leg length
+    low_cadence_spm: 160
+    vertical_osc_frac: 0.07   # hip bounce as a share of body height
+  symmetry:
+    fppa_diff_deg: 8.0
+    contact_diff_ms: 50.0
+
+coordinator:
+  consistency: 0.66           # flag must appear in at least 2 of 3 reps
+  low_max: 0.35               # score < 0.35 = LOW
+  moderate_max: 0.60          # 0.35 <= score < 0.60 = MODERATE, else HIGH
+
+llm:
+  enabled: true
+  host: http://localhost:11434
+  model: qwen3:4b-instruct     # fast, non-thinking Qwen3 4B (2507 instruct)
+  fallback_models: [qwen3:4b, qwen3:1.7b, qwen3:0.6b]
+  temperature: 0.3
+  timeout_s: 150
+  # qwen3:4b-instruct writes good English but weak Tamil/Hindi. When false,
+  # Tamil/Hindi explanations use the curated templates (Qwen still plans and answers).
+  qwen_for_tamil_hindi: false
+
+languages: [English, Tamil, Hindi]

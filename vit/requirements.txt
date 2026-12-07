@@ -1,0 +1,11 @@
+# MoveSafe - Python 3.11+ (tested on 3.13)
+mediapipe>=0.10.20
+opencv-python>=4.9
+numpy>=1.26
+scipy>=1.11
+streamlit>=1.68
+ollama>=0.4
+PyYAML>=6.0
+pytest>=8.0
+# Optional: spoken cues in the desktop live coach (python -m live.live_coach)
+# pyttsx3>=2.90
