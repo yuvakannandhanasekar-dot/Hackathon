@@ -6,3 +6,6 @@ data/*.db
 *.db-journal
 certs/
 android/build/
+mobile/www/vendor/
+mobile/www/data/test_cases.json
+mobile/www/_test/

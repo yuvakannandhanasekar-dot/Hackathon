@@ -1,0 +1,909 @@
+{
+ "version": 1,
+ "exercises": [
+  {
+   "id": "lateral_band_walk",
+   "name": "Lateral band walk",
+   "targets": [
+    "dynamic_knee_valgus",
+    "asymmetric_knee_valgus",
+    "pelvic_drop"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "band"
+   ],
+   "sets": 3,
+   "reps": "10 steps each way",
+   "cue": "Push your knees out against the band.",
+   "how": [
+    "Loop a band just above your knees or ankles.",
+    "Bend slightly into a quarter squat.",
+    "Step sideways, keeping tension on the band and toes forward."
+   ],
+   "why": "Strengthens the side hip muscles (gluteus medius) that stop the knee caving in.",
+   "regression": "No band: slow side steps in a quarter squat.",
+   "progression": "Band around the feet, or a deeper squat."
+  },
+  {
+   "id": "clamshell",
+   "name": "Clamshell",
+   "targets": [
+    "dynamic_knee_valgus",
+    "asymmetric_knee_valgus",
+    "pelvic_drop"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none",
+    "band"
+   ],
+   "sets": 3,
+   "reps": "12-15 each side",
+   "cue": "Keep your heels together and pelvis still.",
+   "how": [
+    "Lie on your side, hips and knees bent, heels together.",
+    "Lift the top knee without rolling the pelvis back.",
+    "Lower slowly."
+   ],
+   "why": "Wakes up the hip rotators that keep the knee in line over the foot.",
+   "regression": "Smaller range of movement.",
+   "progression": "Add a band above the knees."
+  },
+  {
+   "id": "single_leg_step_down",
+   "name": "Single-leg step-down with mirror",
+   "targets": [
+    "dynamic_knee_valgus",
+    "asymmetric_knee_valgus",
+    "pelvic_drop"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "step"
+   ],
+   "sets": 3,
+   "reps": "8 each leg",
+   "cue": "Knee stays over the second toe.",
+   "how": [
+    "Stand on a low step facing a mirror.",
+    "Slowly lower the other heel to touch the floor.",
+    "Watch that the standing knee does not drift inward."
+   ],
+   "why": "Trains knee control on one leg, the position where most knee injuries happen.",
+   "regression": "Hold a wall or rail for balance.",
+   "progression": "Higher step or a 3-second lowering."
+  },
+  {
+   "id": "mirror_squat_knees_out",
+   "name": "Mirror squat: knees over toes",
+   "targets": [
+    "dynamic_knee_valgus",
+    "asymmetric_knee_valgus",
+    "insufficient_depth"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "10",
+   "cue": "Spread the floor with your feet.",
+   "how": [
+    "Face a mirror, feet shoulder-width apart.",
+    "Squat slowly, watching both knees track over the toes.",
+    "Pause at the bottom, then stand."
+   ],
+   "why": "Builds the pattern of knees following the toes with direct visual feedback.",
+   "regression": "Squat to a chair.",
+   "progression": "Add a 3-second pause at the bottom."
+  },
+  {
+   "id": "banded_squat",
+   "name": "Mini-band squat",
+   "targets": [
+    "dynamic_knee_valgus",
+    "asymmetric_knee_valgus"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "band"
+   ],
+   "sets": 3,
+   "reps": "10",
+   "cue": "Keep the band tight the whole way down.",
+   "how": [
+    "Loop a band just above the knees.",
+    "Squat while pushing the knees out against the band.",
+    "Stand tall at the top."
+   ],
+   "why": "The band pulls the knees in, so you learn to resist it with your hips.",
+   "regression": "Body-weight mirror squat.",
+   "progression": "Thicker band or goblet hold."
+  },
+  {
+   "id": "glute_bridge",
+   "name": "Glute bridge",
+   "targets": [
+    "dynamic_knee_valgus",
+    "pelvic_drop",
+    "hip_shift",
+    "upright_trunk_landing"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "12",
+   "cue": "Squeeze your buttocks; ribs down.",
+   "how": [
+    "Lie on your back, knees bent, feet flat.",
+    "Push through your heels to lift the hips.",
+    "Hold 2 seconds, lower slowly."
+   ],
+   "why": "Strong glutes control the hip and knee in squats and landings.",
+   "regression": "Smaller lift.",
+   "progression": "Single-leg glute bridge."
+  },
+  {
+   "id": "single_leg_glute_bridge",
+   "name": "Single-leg glute bridge",
+   "targets": [
+    "pelvic_drop",
+    "asymmetric_knee_valgus",
+    "hip_shift"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "8 each leg",
+   "cue": "Keep both hips level.",
+   "how": [
+    "Lie on your back, one knee bent, other leg straight.",
+    "Lift the hips through the bent leg's heel.",
+    "Keep the pelvis level; lower slowly."
+   ],
+   "why": "Builds left-right balance in hip strength.",
+   "regression": "Two-leg bridge with a 2-second hold.",
+   "progression": "Feet on a step."
+  },
+  {
+   "id": "side_lying_hip_abduction",
+   "name": "Side-lying leg raise",
+   "targets": [
+    "pelvic_drop",
+    "dynamic_knee_valgus",
+    "lateral_trunk_lean"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "12 each side",
+   "cue": "Lead with the heel, toes pointing forward.",
+   "how": [
+    "Lie on your side, bottom knee bent.",
+    "Lift the top straight leg slightly behind you.",
+    "Lower slowly without rolling back."
+   ],
+   "why": "Strengthens the gluteus medius, which keeps the pelvis level when you run.",
+   "regression": "Smaller range.",
+   "progression": "Add a band at the ankles."
+  },
+  {
+   "id": "drop_landing_drill",
+   "name": "Drop-landing drill",
+   "targets": [
+    "stiff_landing",
+    "limited_knee_bend",
+    "dynamic_knee_valgus"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "step",
+    "box"
+   ],
+   "sets": 3,
+   "reps": "6",
+   "cue": "Land softly, knees bent and over the toes.",
+   "how": [
+    "Stand on a low step (20-30 cm).",
+    "Step off and land on both feet.",
+    "Absorb the landing by bending hips and knees, then hold 2 seconds."
+   ],
+   "why": "Teaches a soft, bent-knee landing that lowers the load on the knee ligaments.",
+   "regression": "Practise from the floor with a small hop.",
+   "progression": "Higher box, or land on one leg."
+  },
+  {
+   "id": "box_jump_soft_landing",
+   "name": "Box jump with soft landing",
+   "targets": [
+    "stiff_landing",
+    "limited_knee_bend"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "box"
+   ],
+   "sets": 3,
+   "reps": "5",
+   "cue": "Land quietly, like a cat.",
+   "how": [
+    "Stand in front of a sturdy, low box.",
+    "Jump up and land softly on the box with bent knees.",
+    "Step down; do not jump down."
+   ],
+   "why": "Practises quiet, absorbing landings with low impact.",
+   "regression": "Drop-landing drill.",
+   "progression": "Slightly higher box."
+  },
+  {
+   "id": "snap_down",
+   "name": "Snap-down to athletic stance",
+   "targets": [
+    "stiff_landing",
+    "limited_knee_bend",
+    "uneven_landing_timing"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "8",
+   "cue": "Both feet hit the floor together; hips back.",
+   "how": [
+    "Rise onto your toes with arms up.",
+    "Quickly drop into an athletic stance: hips back, knees bent, chest over knees.",
+    "Freeze for 2 seconds."
+   ],
+   "why": "Grooves the landing position fast, so it becomes automatic.",
+   "regression": "Do it slowly.",
+   "progression": "Add a small hop before the snap-down."
+  },
+  {
+   "id": "squat_jump_stick",
+   "name": "Squat jump and stick",
+   "targets": [
+    "stiff_landing",
+    "limited_knee_bend",
+    "upright_trunk_landing"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "5",
+   "cue": "Stick the landing for 3 seconds.",
+   "how": [
+    "Squat, then jump up.",
+    "Land softly with hips back, knees bent and chest slightly forward.",
+    "Hold the landing still for 3 seconds."
+   ],
+   "why": "Combines power with a controlled landing.",
+   "regression": "Snap-downs.",
+   "progression": "Jump forward and stick."
+  },
+  {
+   "id": "hip_hinge_dowel",
+   "name": "Hip hinge with a stick",
+   "targets": [
+    "upright_trunk_landing",
+    "excessive_forward_lean"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "stick"
+   ],
+   "sets": 3,
+   "reps": "10",
+   "cue": "Push your hips back; keep the stick touching head, upper back and tailbone.",
+   "how": [
+    "Hold a broom handle along your back.",
+    "Bend forward from the hips with soft knees, keeping all 3 contact points.",
+    "Return to standing."
+   ],
+   "why": "Teaches bending from the hips, which helps both landing posture and squat posture.",
+   "regression": "Hinge with hands on thighs.",
+   "progression": "Hinge on one leg."
+  },
+  {
+   "id": "single_leg_landing_hold",
+   "name": "Single-leg hop and hold",
+   "targets": [
+    "dynamic_knee_valgus",
+    "asymmetric_knee_valgus",
+    "uneven_landing_timing"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "5 each leg",
+   "cue": "Knee over the second toe, hips level.",
+   "how": [
+    "Stand on one leg.",
+    "Hop forward a short distance and land on the same leg.",
+    "Hold for 3 seconds, keeping the knee in line."
+   ],
+   "why": "Single-leg landings are where knee valgus is riskiest; this trains control there.",
+   "regression": "Drop-landing drill on two legs.",
+   "progression": "Hop further or sideways."
+  },
+  {
+   "id": "side_plank",
+   "name": "Side plank",
+   "targets": [
+    "lateral_trunk_lean",
+    "pelvic_drop"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "20-30 s each side",
+   "cue": "Straight line from head to heels.",
+   "how": [
+    "Lie on your side, elbow under the shoulder.",
+    "Lift the hips so the body forms a straight line.",
+    "Hold without letting the hips sag."
+   ],
+   "why": "Strengthens the side trunk muscles that stop you leaning or dropping a hip.",
+   "regression": "Knees bent (short side plank).",
+   "progression": "Lift the top leg."
+  },
+  {
+   "id": "single_leg_balance",
+   "name": "Single-leg balance",
+   "targets": [
+    "lateral_trunk_lean",
+    "pelvic_drop",
+    "asymmetric_knee_valgus"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "30 s each leg",
+   "cue": "Stand tall, hips level.",
+   "how": [
+    "Stand on one leg with a soft knee.",
+    "Keep the pelvis level and trunk upright.",
+    "Progress by closing your eyes."
+   ],
+   "why": "Improves balance and hip control on each leg.",
+   "regression": "Fingertip on a wall.",
+   "progression": "Eyes closed or reach with the free leg."
+  },
+  {
+   "id": "pallof_press",
+   "name": "Pallof press",
+   "targets": [
+    "lateral_trunk_lean",
+    "hip_shift"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "band"
+   ],
+   "sets": 3,
+   "reps": "10 each side",
+   "cue": "Do not let the band twist you.",
+   "how": [
+    "Anchor a band at chest height, stand side-on.",
+    "Hold it at your chest and press straight out.",
+    "Hold 2 seconds, return."
+   ],
+   "why": "Anti-rotation core strength keeps the trunk centred.",
+   "regression": "Shorter press, lighter band.",
+   "progression": "Half-kneeling or split stance."
+  },
+  {
+   "id": "suitcase_carry",
+   "name": "Suitcase carry",
+   "targets": [
+    "lateral_trunk_lean",
+    "pelvic_drop"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "weight"
+   ],
+   "sets": 3,
+   "reps": "20 m each hand",
+   "cue": "Stay tall; do not lean toward the weight.",
+   "how": [
+    "Hold a heavy bag or water bottles in one hand.",
+    "Walk tall for 20 m.",
+    "Switch hands."
+   ],
+   "why": "Trains the trunk to resist side-bending under load.",
+   "regression": "Lighter weight.",
+   "progression": "Heavier weight or slower walk."
+  },
+  {
+   "id": "dead_bug",
+   "name": "Dead bug",
+   "targets": [
+    "excessive_forward_lean",
+    "lateral_trunk_lean"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "8 each side",
+   "cue": "Keep your lower back pressed to the floor.",
+   "how": [
+    "Lie on your back, arms up, hips and knees at 90 degrees.",
+    "Slowly extend the opposite arm and leg.",
+    "Return and switch sides."
+   ],
+   "why": "Builds core control so the chest stays up in squats.",
+   "regression": "Move only the legs.",
+   "progression": "Slower tempo or hold a light weight."
+  },
+  {
+   "id": "knee_to_wall",
+   "name": "Knee-to-wall ankle mobility",
+   "targets": [
+    "heel_lift",
+    "insufficient_depth"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "wall"
+   ],
+   "sets": 2,
+   "reps": "10 each side",
+   "cue": "Heel stays down.",
+   "how": [
+    "Face a wall in a split stance, front foot a hand's width from the wall.",
+    "Bend the front knee to touch the wall without lifting the heel.",
+    "Move the foot back as it gets easier."
+   ],
+   "why": "More ankle bend lets you squat deeper without the heels lifting.",
+   "regression": "Foot closer to the wall.",
+   "progression": "Hold 3 seconds at the wall."
+  },
+  {
+   "id": "calf_stretch",
+   "name": "Wall calf stretch",
+   "targets": [
+    "heel_lift",
+    "insufficient_depth"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "wall"
+   ],
+   "sets": 2,
+   "reps": "30 s each side",
+   "cue": "Back heel pressed down.",
+   "how": [
+    "Hands on a wall, one foot back.",
+    "Keep the back leg straight and heel down; lean forward.",
+    "Repeat with the back knee bent."
+   ],
+   "why": "Tight calves are a common cause of heels lifting in squats.",
+   "regression": "Smaller step back.",
+   "progression": "Hold 45 seconds."
+  },
+  {
+   "id": "goblet_squat_to_box",
+   "name": "Goblet squat to a box",
+   "targets": [
+    "insufficient_depth",
+    "excessive_forward_lean",
+    "heel_lift"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "box",
+    "weight"
+   ],
+   "sets": 3,
+   "reps": "8",
+   "cue": "Elbows inside the knees, chest proud.",
+   "how": [
+    "Hold a weight at your chest.",
+    "Sit back to a box or chair, keeping the heels down.",
+    "Stand up driving through the whole foot."
+   ],
+   "why": "The front weight helps you keep the chest up and reach a good depth safely.",
+   "regression": "No weight, higher box.",
+   "progression": "Lower box or pause at the bottom."
+  },
+  {
+   "id": "wall_facing_squat",
+   "name": "Wall-facing squat",
+   "targets": [
+    "excessive_forward_lean",
+    "insufficient_depth"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "wall"
+   ],
+   "sets": 3,
+   "reps": "8",
+   "cue": "Chest up; do not touch the wall.",
+   "how": [
+    "Stand 20-30 cm from a wall, facing it.",
+    "Squat as low as you can without touching the wall.",
+    "Move closer as you improve."
+   ],
+   "why": "Teaches an upright trunk in the squat.",
+   "regression": "Stand further from the wall.",
+   "progression": "Arms overhead."
+  },
+  {
+   "id": "tempo_squat",
+   "name": "Tempo squat (3-1-1)",
+   "targets": [
+    "insufficient_depth",
+    "dynamic_knee_valgus",
+    "heel_lift"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "8",
+   "cue": "3 seconds down, 1 second pause, stand.",
+   "how": [
+    "Feet shoulder-width apart.",
+    "Lower for 3 seconds with heels down and knees over toes.",
+    "Pause 1 second, then stand."
+   ],
+   "why": "Slow reps give you time to control depth, heels and knees.",
+   "regression": "Squat to a chair.",
+   "progression": "Hold a weight."
+  },
+  {
+   "id": "split_squat",
+   "name": "Split squat",
+   "targets": [
+    "hip_shift",
+    "asymmetric_knee_valgus",
+    "pelvic_drop"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "8 each leg",
+   "cue": "Front knee over the second toe, hips square.",
+   "how": [
+    "Take a long step forward.",
+    "Lower the back knee toward the floor.",
+    "Push through the front foot to rise."
+   ],
+   "why": "Builds each leg's strength separately, reducing side-to-side differences.",
+   "regression": "Hold a wall; smaller range.",
+   "progression": "Back foot on a step (Bulgarian)."
+  },
+  {
+   "id": "thoracic_extension_chair",
+   "name": "Upper-back extension over a chair",
+   "targets": [
+    "excessive_forward_lean"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "chair"
+   ],
+   "sets": 2,
+   "reps": "10",
+   "cue": "Breathe out as you lean back.",
+   "how": [
+    "Sit with your upper back against the top of a chair.",
+    "Hands behind your head, gently lean back over the chair.",
+    "Return slowly."
+   ],
+   "why": "Upper-back mobility helps you keep the chest up in squats.",
+   "regression": "Smaller range.",
+   "progression": "Hold 3 seconds."
+  },
+  {
+   "id": "cadence_drill",
+   "name": "Metronome cadence run",
+   "targets": [
+    "overstride",
+    "low_cadence",
+    "vertical_bounce"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "metronome"
+   ],
+   "sets": 1,
+   "reps": "3 x 3 min",
+   "cue": "Quick, light steps to the beat.",
+   "how": [
+    "Find your current steps per minute (MoveSafe shows it).",
+    "Set a metronome app 5-10% higher.",
+    "Run easy, matching one foot strike to each beat."
+   ],
+   "why": "A 5-10% higher step rate shortens the stride and lowers knee and hip loading.",
+   "regression": "3 x 1 min.",
+   "progression": "Build to 15-20 min continuous."
+  },
+  {
+   "id": "a_skip",
+   "name": "A-skip",
+   "targets": [
+    "overstride",
+    "low_cadence"
+   ],
+   "levels": [
+    "beginner",
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "20 m",
+   "cue": "Land under your hips on the ball of the foot.",
+   "how": [
+    "Skip forward, lifting one knee to hip height.",
+    "Drive the foot down to land under the hip.",
+    "Swing the opposite arm."
+   ],
+   "why": "Teaches the foot to land under the body instead of reaching ahead.",
+   "regression": "Marching A-march.",
+   "progression": "Faster A-skips."
+  },
+  {
+   "id": "wall_march",
+   "name": "Wall-lean march",
+   "targets": [
+    "overstride",
+    "vertical_bounce"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "wall"
+   ],
+   "sets": 3,
+   "reps": "20 s",
+   "cue": "Body in one straight line; quick feet.",
+   "how": [
+    "Lean into a wall with straight arms, body at about 45 degrees.",
+    "March, driving knees up and feet down under the hips.",
+    "Keep the hips from sagging."
+   ],
+   "why": "Grooves foot placement under the hips with a forward lean.",
+   "regression": "Slow march.",
+   "progression": "Quick alternating switches."
+  },
+  {
+   "id": "quick_feet",
+   "name": "Quick-feet drill",
+   "targets": [
+    "low_cadence"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "10 s",
+   "cue": "Light and fast, on the balls of the feet.",
+   "how": [
+    "Stand tall and run on the spot.",
+    "Take tiny, fast steps for 10 seconds.",
+    "Rest 30 seconds."
+   ],
+   "why": "Raises step frequency without needing a treadmill.",
+   "regression": "5 seconds.",
+   "progression": "Forward quick-feet over 10 m."
+  },
+  {
+   "id": "pogo_hops",
+   "name": "Pogo hops",
+   "targets": [
+    "vertical_bounce",
+    "low_cadence",
+    "stiff_landing"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "20",
+   "cue": "Springy ankles, quiet landings.",
+   "how": [
+    "Hop on the spot with small, fast bounces.",
+    "Keep the knees slightly bent and the trunk tall.",
+    "Land quietly each time."
+   ],
+   "why": "Builds springy, stiffness-controlled feet so less energy goes into bouncing up.",
+   "regression": "Calf raises.",
+   "progression": "Single-leg pogos."
+  },
+  {
+   "id": "falling_start",
+   "name": "Lean-and-fall start",
+   "targets": [
+    "overstride"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "4 x 15 m",
+   "cue": "Fall forward from the ankles, then let the feet catch you.",
+   "how": [
+    "Stand tall, then lean forward from the ankles.",
+    "When you start to fall, run 15 m with quick steps.",
+    "Feel the feet landing under you."
+   ],
+   "why": "Shows how a slight forward lean makes the feet land under the body.",
+   "regression": "Walk version.",
+   "progression": "Longer runs holding the posture."
+  },
+  {
+   "id": "lateral_hop_stick",
+   "name": "Lateral hop and stick",
+   "targets": [
+    "uneven_landing_timing",
+    "asymmetric_knee_valgus",
+    "dynamic_knee_valgus"
+   ],
+   "levels": [
+    "intermediate"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "5 each side",
+   "cue": "Land with the knee over the toes and hold.",
+   "how": [
+    "Stand on one leg.",
+    "Hop sideways onto the other leg.",
+    "Stick the landing for 2 seconds."
+   ],
+   "why": "Trains side-to-side landing control and evens out left-right differences.",
+   "regression": "Two-foot lateral hops.",
+   "progression": "Hop further."
+  },
+  {
+   "id": "line_hops",
+   "name": "Two-foot line hops",
+   "targets": [
+    "uneven_landing_timing"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "none"
+   ],
+   "sets": 3,
+   "reps": "20",
+   "cue": "Both feet leave and land together.",
+   "how": [
+    "Stand beside a line.",
+    "Hop side to side over it with both feet together.",
+    "Keep the hops small and even."
+   ],
+   "why": "Practises landing with both feet at the same time.",
+   "regression": "Slow hops with a pause.",
+   "progression": "Faster hops or forward-back."
+  },
+  {
+   "id": "step_up",
+   "name": "Step-up",
+   "targets": [
+    "asymmetric_knee_valgus",
+    "pelvic_drop",
+    "hip_shift"
+   ],
+   "levels": [
+    "beginner"
+   ],
+   "equipment": [
+    "step"
+   ],
+   "sets": 3,
+   "reps": "8 each leg",
+   "cue": "Push through the whole front foot; hips level.",
+   "how": [
+    "Place one foot on a sturdy step.",
+    "Stand up onto the step without pushing off the back foot.",
+    "Lower slowly."
+   ],
+   "why": "Strengthens each leg on its own and keeps the hips level.",
+   "regression": "Lower step.",
+   "progression": "Higher step or hold weights."
+  }
+ ]
+}

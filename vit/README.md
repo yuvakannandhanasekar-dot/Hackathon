@@ -53,27 +53,44 @@ Recording tips (the app checks these and tells you what to fix):
 - Good light. Hold the phone still or prop it up.
 - Do 3 or more reps. Squats and landings work best from the **front**. For landing mechanics, squat depth and running, film from the **side**.
 
-### Android app
+### Android app (standalone, fully on the phone)
 
-`android/dist/MoveSafe.apk` is a small native app (52 KB, Android 7+) that opens MoveSafe full screen. It adds:
-- **Find MoveSafe on this Wi-Fi**, which scans for the laptop on port 8777, plus saved addresses.
-- The camera without per-visit browser prompts, and the screen kept on.
-- Spoken cues through Android text-to-speech (Android's built-in browser view has no speech of its own).
-- File upload from the gallery, and an error screen with fixes when the laptop can't be reached.
+`android/dist/MoveSafe.apk` (about 58 MB, Android 7+) is the complete app. It runs on its own, offline, with no laptop or Wi-Fi needed. Everything runs on the phone:
+- **MediaPipe Pose (WebAssembly).** The lite model is used for the live coach and the full model for analysing clips.
+- **The risk engine.** A JavaScript port of the kinematics, capture quality, classifier, router, six experts and noisy-OR coordinator. It reads its thresholds and texts from data exported from the Python code.
+- **The coach and the exercise library**, in English, Hindi and Tamil.
 
-The pose tracking, experts and Qwen still run on the laptop, so run `start.bat` first.
+The interface is a five-tab app:
+- **Home:** the latest result, streak and today's plan with tick-offs.
+- **Scan:** record with a countdown and framing check, pick a video, or try a sample clip. Results open with:
+  - an animated gauge;
+  - replay with skeleton, motion ghosts and flagged moments on the timeline;
+  - findings with "show me" jumps;
+  - an interactive angle chart synced with the replay;
+  - a plan with swaps;
+  - an explanation of how the score was decided.
+- **Live:** a real-time squat coach with spoken cues, rep count and depth meter.
+- **Coach:** an AI assistant.
+- **Progress:** trend chart, before/after comparison and history.
 
-To install: on the phone, open MoveSafe in the browser, go to **How it works → Download the Android app**, then allow installs from the browser. Alternatively, copy the APK over USB.
+History stays on the phone (IndexedDB) and can be exported as JSON.
 
-The laptop's self-signed certificate is accepted only for private network addresses (10.x, 172.16–31.x, 192.168.x). It is pinned the first time the app connects (trust on first use). If you re-create the certificate, tap **Forget saved laptop** in the app.
+**AI assistant.** The built-in coach answers instantly and offline. It draws on your results, history, plan and the exercise library, covering terms such as FPPA, LESS and cadence, how to do an exercise, filming tips and pain. Optionally, **Coach → Smarter answers** downloads Qwen3-0.6B (about 400 MB, once) and runs it on the phone with wllama (llama.cpp in WebAssembly). Qwen only rephrases the built-in, grounded answer. Its output goes through the same softening and banned-word checks, and the app falls back to the built-in answer if it fails them. That download is the only time the app uses the internet.
 
-Rebuild after changes (offline, no Gradle; needs a JDK and the Android SDK build-tools):
+To install: download the APK on the phone, from **How it works → Download the Android app** on the laptop app or by copying it over USB, then allow installs from that source. If an old phone shows *Please update Android System WebView*, update **Android System WebView** and **Chrome** from the Play Store (Chrome 91+ is needed for WebAssembly SIMD).
+
+The web app lives in `mobile/www` and can also be tried in a desktop browser. To rebuild (offline after the first vendor download; needs a JDK and the Android SDK build-tools, no Gradle):
 
 ```
-.venv/Scripts/python android/build_apk.py
+.venv/Scripts/python mobile/fetch_vendor.py    # once: MediaPipe, wllama, pose models (checksummed)
+.venv/Scripts/python mobile/export_data.py     # thresholds, texts, exercises, sample clips
+.venv/Scripts/python android/build_apk.py      # -> android/dist/MoveSafe.apk
+.venv/Scripts/python mobile/serve.py           # optional: try it at http://127.0.0.1:8790
 ```
 
 The APK is signed with the standard Android debug key, which is fine for your own phones. Publishing to the Play Store would need a release key.
+
+**JavaScript ↔ Python parity.** Run `mobile/export_data.py --tests`, then open `http://127.0.0.1:8790/tests.html`. It runs the JS engine on the 10 synthetic clips and compares score, level, flags, occasional findings and cadence with the Python reports. All 10 match.
 
 ### IP camera or laptop webcam
 
@@ -129,7 +146,8 @@ video ─► Capture-quality gate ─► Pose + kinematics ─► Movement class
 | `ui/phone_camera.py` | Browser camera component: live frames to the coach, or a recorded clip to the pipeline |
 | `tools/make_cert.py` | Self-signed HTTPS certificate for phone camera access |
 | `ui/explore.py` | Frame-by-frame explorer: time scrubber, skeleton view, angle chart with screening line |
-| `android/` | Android app (Java WebView wrapper), offline build script and the built APK |
+| `mobile/` | Standalone phone app: `www/` (JS engine port, pose, live coach, assistant, UI), `export_data.py`, `fetch_vendor.py`, `serve.py` |
+| `android/` | Android shell (serves `mobile/www` from a secure in-app origin, TTS, camera, file picker), offline build script and the built APK |
 | `storage/` | SQLite sessions and flags (`data/movesafe.db`, or set `MOVESAFE_DB`) |
 | `data/exercises.json` | 35 corrective exercises covering all 15 flags |
 | `samples/` | Labelled landmark files for building without a camera (`python samples/export_samples.py --all`) |
@@ -150,7 +168,7 @@ video ─► Capture-quality gate ─► Pose + kinematics ─► Movement class
 
 ## Privacy
 
-Uploaded or phone-recorded video goes to a temporary file that is deleted right after the analysis. Live-coach frames are processed in memory and dropped. Only the angles, flags and scores are stored. Everything, including Qwen, runs on your own machine.
+Uploaded or phone-recorded video goes to a temporary file that is deleted right after the analysis. Live-coach frames are processed in memory and dropped. Only the angles, flags and scores are stored. Everything, including Qwen, runs on your own machine. The Android app keeps its history on the phone and sends nothing anywhere.
 
 ## Tests
 
@@ -158,7 +176,7 @@ Uploaded or phone-recorded video goes to a temporary file that is deleted right 
 .venv/Scripts/python -m pytest -q
 ```
 
-39 tests cover:
+40 tests cover:
 - Kinematics, the router and the coordinator.
 - The blueprint test matrix T1–T7, on synthetic 3D stick-figure clips with known faults.
 - Capture-quality rejections and the exercise-library validator.

@@ -1,6 +1,11 @@
-"""Build MoveSafe.apk with the Android SDK command-line tools (no Gradle, no downloads).
+"""Build MoveSafe.apk, the standalone phone app, with the Android SDK command-line tools (no Gradle).
 
+    python mobile/fetch_vendor.py     # once: MediaPipe, wllama and the pose models
+    python mobile/export_data.py      # engine data from the Python source of truth
     python android/build_apk.py
+
+The APK bundles mobile/www (the whole app: pose tracking, risk engine, coach,
+optional on-device Qwen runtime) and serves it from a secure in-app origin.
 
 Needs a JDK (javac, keytool) and an Android SDK with build-tools and a
 platform (found via ANDROID_HOME / ANDROID_SDK_ROOT or the default
@@ -19,9 +24,35 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BUILD, DIST = HERE / "build", HERE / "dist"
-VERSION_CODE, VERSION_NAME = 1, "1.0"
+VERSION_CODE, VERSION_NAME = 2, "2.0"
 MIN_SDK, TARGET_SDK = 24, 35
 WIN = os.name == "nt"
+WWW = HERE.parent / "mobile" / "www"
+# Developer-only files that stay out of the APK.
+SKIP = {"tests.html", "data/test_cases.json"}
+SKIP_DIRS = {"_test"}
+REQUIRED = ["index.html", "data/config.json", "data/texts.json", "data/exercises.json", "data/demo_samples.json",
+            "vendor/mediapipe/vision_bundle.mjs", "vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+            "vendor/models/pose_landmarker_lite.task", "vendor/models/pose_landmarker_full.task",
+            "vendor/wllama/index.js", "vendor/wllama/wasm/wllama.wasm", "vendor/wllama-compat/wasm/wllama.wasm"]
+
+
+def stage_assets(dest: Path) -> int:
+    """Copy the web app into dest/www, leaving out test files. Returns the number of files."""
+    missing = [r for r in REQUIRED if not (WWW / r).exists()]
+    if missing:
+        sys.exit("Missing app files:\n  " + "\n  ".join(missing) +
+                 "\nRun: python mobile/fetch_vendor.py && python mobile/export_data.py")
+    n = 0
+    for src in WWW.rglob("*"):
+        rel = src.relative_to(WWW).as_posix()
+        if src.is_dir() or rel in SKIP or rel.split("/")[0] in SKIP_DIRS:
+            continue
+        out = dest / "www" / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, out)
+        n += 1
+    return n
 
 
 def sdk_dir() -> Path:
@@ -106,13 +137,15 @@ def main() -> None:
     for d in (gen_res, gen_java, classes, dex, DIST):
         d.mkdir(parents=True, exist_ok=True)
     make_icons(gen_res)
+    assets = BUILD / "assets"
+    print(f"bundled {stage_assets(assets)} app files from {WWW}")
 
     aapt2 = tool(bt, "aapt2")
     run(aapt2, "compile", "--dir", str(HERE / "res"), "-o", str(BUILD / "res.zip"))
     run(aapt2, "compile", "--dir", str(gen_res), "-o", str(BUILD / "icons.zip"))
     unsigned = BUILD / "unsigned.apk"
     run(aapt2, "link", "-o", str(unsigned), "-I", str(platform), "--manifest", str(HERE / "AndroidManifest.xml"),
-        "-A", str(HERE / "assets"), "--java", str(gen_java), "--auto-add-overlay",
+        "-A", str(assets), "-0", "wasm", "-0", "task", "--java", str(gen_java), "--auto-add-overlay",
         "--min-sdk-version", str(MIN_SDK), "--target-sdk-version", str(TARGET_SDK),
         "--version-code", str(VERSION_CODE), "--version-name", VERSION_NAME,
         str(BUILD / "res.zip"), str(BUILD / "icons.zip"))

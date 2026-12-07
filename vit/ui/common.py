@@ -365,12 +365,12 @@ def in_android_app() -> bool:
 
 
 def render_app_download(key: str) -> None:
-    """Offer the Android app (built by android/build_apk.py) for download straight to the phone."""
+    """Offer the standalone Android app (built by android/build_apk.py) for download straight to the phone."""
     if in_android_app() or not os.path.exists(APK_PATH):
         return
     with st.container(border=True):
-        st.markdown("**MoveSafe for Android** · full-screen app with the camera, spoken cues and automatic "
-                    "laptop discovery. The analysis still runs on this laptop.")
+        st.markdown("**MoveSafe for Android** · a standalone app: pose tracking, risk scoring, the live coach "
+                    "and the AI assistant all run on the phone, offline. No laptop or Wi-Fi needed after install.")
         with open(APK_PATH, "rb") as fh:
             st.download_button("Download the Android app (APK)", fh.read(), file_name="MoveSafe.apk",
                                mime="application/vnd.android.package-archive", icon=":material/android:",

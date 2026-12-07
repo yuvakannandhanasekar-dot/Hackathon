@@ -2,249 +2,155 @@ package com.movesafe.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ContentValues;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.net.Uri;
-import android.net.http.SslCertificate;
-import android.net.http.SslError;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
+import android.util.Log;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
-import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
-import org.json.JSONArray;
-
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.NetworkInterface;
-import java.net.Socket;
-import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
 
 /**
- * MoveSafe for Android.
+ * MoveSafe: the whole app runs on the phone.
  *
- * The analysis (MediaPipe pose, the risk experts and the local Qwen coach) runs
- * on the laptop. This app opens the laptop's MoveSafe page full screen and adds
- * what a plain browser tab lacks: the phone camera without extra prompts each
- * time, spoken cues through Android's own text-to-speech, the screen kept on,
- * and finding the laptop on the Wi-Fi automatically.
- *
- * Security: the laptop uses a self-signed certificate. The app accepts it only
- * for private network addresses (10.x, 172.16-31.x, 192.168.x), and pins the
- * certificate it saw the first time for each address (trust on first use). A
- * different certificate later is refused.
+ * The web app in assets/www (MediaPipe pose tracking, the risk engine, the coach
+ * and the optional Qwen model, all WebAssembly and JavaScript) is served from
+ * https://appassets.androidplatform.net/, a secure origin that exists only
+ * inside this WebView, so the camera, IndexedDB and WebAssembly threads work.
+ * Nothing leaves the phone, except the optional one-time AI model download the
+ * user starts from the Coach tab.
  */
 public class MainActivity extends Activity {
-    static final int PORT = 8777;
-    static final String SETUP = "file:///android_asset/setup.html";
-    static final int REQ_CAMERA = 1, REQ_FILE = 2;
+    private static final String TAG = "MoveSafe";
+    static final String HOST = "appassets.androidplatform.net";
+    static final String HOME = "https://" + HOST + "/index.html";
+    private static final int REQ_CAMERA = 1, REQ_FILE = 2;
+    private static final int BG = Color.parseColor("#0C1317");
+    private static final Map<String, String> MIME = new HashMap<>();
+    static {
+        MIME.put("html", "text/html"); MIME.put("js", "text/javascript"); MIME.put("mjs", "text/javascript");
+        MIME.put("css", "text/css"); MIME.put("json", "application/json"); MIME.put("wasm", "application/wasm");
+        MIME.put("svg", "image/svg+xml"); MIME.put("png", "image/png"); MIME.put("jpg", "image/jpeg");
+        MIME.put("task", "application/octet-stream"); MIME.put("txt", "text/plain");
+    }
 
-    WebView web;
-    TextToSpeech tts;
-    boolean ttsReady;
-    SharedPreferences prefs;
-    volatile String currentUrl = SETUP;
-    PermissionRequest pendingPermission;
-    ValueCallback<Uri[]> fileCallback;
-    long lastBack;
+    private WebView web;
+    private TextToSpeech tts;
+    private volatile boolean ttsReady;
+    private PermissionRequest pendingPermission;
+    private ValueCallback<Uri[]> fileCallback;
+    private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        prefs = getSharedPreferences("movesafe", MODE_PRIVATE);
-        tts = new TextToSpeech(this, status -> {
-            ttsReady = status == TextToSpeech.SUCCESS;
-            if (ttsReady) tts.setLanguage(Locale.getDefault());
-        });
-
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         web = new WebView(this);
+        web.setBackgroundColor(BG);
         setContentView(web);
+
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " MoveSafeApp/1.0");
+        s.setAllowContentAccess(true);   // content:// videos picked from the gallery
+        s.setUserAgentString(s.getUserAgentString() + " MoveSafeApp/" + versionName());
+
         web.addJavascriptInterface(new Bridge(), "MoveSafeApp");
-        web.setWebViewClient(new Client());
+        web.setWebViewClient(new LocalClient());
         web.setWebChromeClient(new Chrome());
-        web.setDownloadListener((url, ua, disposition, mime, length) -> {
-            if (mime != null && mime.startsWith("text/html")) {
-                web.loadUrl(url);   // the printable report opens inside the app; Back returns
-            } else {
-                Toast.makeText(this, "Downloads open on the laptop", Toast.LENGTH_SHORT).show();
-            }
-        });
+        tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
 
-        String server = prefs.getString("server", null);
-        if (state != null) web.restoreState(state);
-        else web.loadUrl(server != null ? server : SETUP);
+        if (state == null || web.restoreState(state) == null) web.loadUrl(HOME);
     }
 
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        web.saveState(out);
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (tts != null) tts.shutdown();
-        web.destroy();
-        super.onDestroy();
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (web.canGoBack()) {
-            web.goBack();
-        } else if (!currentUrl.startsWith(SETUP)) {
-            web.loadUrl(SETUP);                       // back from MoveSafe -> server screen
-        } else if (System.currentTimeMillis() - lastBack < 2000) {
-            super.onBackPressed();
-        } else {
-            lastBack = System.currentTimeMillis();
-            Toast.makeText(this, "Press back again to exit", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    // ------------------------------------------------------------------ helpers
-    static boolean isPrivateHost(String host) {
-        if (host == null) return false;
-        if (host.equals("localhost") || host.startsWith("127.")) return true;
-        if (host.startsWith("10.") || host.startsWith("192.168.")) return true;
-        if (host.startsWith("172.")) {
+    // ------------------------------------------------------------------ local assets on a secure origin
+    private class LocalClient extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            if (!HOST.equals(u.getHost())) return null;          // e.g. the optional model download
+            String path = u.getPath();
+            if (path == null || path.equals("/")) path = "/index.html";
+            if (path.contains("..")) return notFound();
+            String ext = path.substring(path.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+            String mime = MIME.containsKey(ext) ? MIME.get(ext) : "application/octet-stream";
             try {
-                int b = Integer.parseInt(host.split("\\.")[1]);
-                return b >= 16 && b <= 31;
-            } catch (Exception e) {
-                return false;
-            }
-        }
-        return false;
-    }
-
-    static String fingerprint(SslCertificate cert) {
-        try {
-            Bundle b = SslCertificate.saveState(cert);
-            byte[] der = b.getByteArray("x509-certificate");
-            if (der == null) return null;
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(der);
-            StringBuilder sb = new StringBuilder();
-            for (byte x : d) sb.append(String.format("%02x", x));
-            return sb.toString();
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    static String normalise(String input) {
-        String s = input.trim();
-        if (s.isEmpty()) return null;
-        if (!s.startsWith("http://") && !s.startsWith("https://")) s = "https://" + s;
-        Uri u = Uri.parse(s);
-        if (u.getHost() == null) return null;
-        int port = u.getPort() > 0 ? u.getPort() : PORT;
-        return u.getScheme() + "://" + u.getHost() + ":" + port + "/";
-    }
-
-    void js(String code) {
-        runOnUiThread(() -> web.evaluateJavascript(code, null));
-    }
-
-    boolean onSetupPage() {
-        return currentUrl != null && currentUrl.startsWith(SETUP);
-    }
-
-    // ------------------------------------------------------------------ web clients
-    class Client extends WebViewClient {
-        @Override
-        public void onPageStarted(WebView view, String url, Bitmap favicon) {
-            currentUrl = url;
-        }
-
-        @Override
-        public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-            String host = Uri.parse(error.getUrl()).getHost();
-            String fp = fingerprint(error.getCertificate());
-            if (!isPrivateHost(host) || fp == null) {
-                handler.cancel();
-                showSetupError("Refused an insecure connection to " + host + ".");
-                return;
-            }
-            String pinned = prefs.getString("pin_" + host, null);
-            if (pinned == null) {
-                prefs.edit().putString("pin_" + host, fp).apply();   // trust on first use
-                handler.proceed();
-            } else if (pinned.equals(fp)) {
-                handler.proceed();
-            } else {
-                handler.cancel();
-                showSetupError("The laptop at " + host + " has a new certificate. If you re-created it with "
-                        + "start.bat, tap Forget saved laptop and connect again.");
+                InputStream in = getAssets().open("www" + path);
+                Map<String, String> h = new HashMap<>();
+                // Cross-origin isolation lets the on-phone language model use several threads.
+                h.put("Cross-Origin-Opener-Policy", "same-origin");
+                h.put("Cross-Origin-Embedder-Policy", "require-corp");
+                h.put("Cross-Origin-Resource-Policy", "same-origin");
+                h.put("Cache-Control", "no-cache");
+                boolean text = mime.startsWith("text/") || mime.equals("application/json");
+                return new WebResourceResponse(mime, text ? "utf-8" : null, 200, "OK", h, in);
+            } catch (IOException e) {
+                return notFound();
             }
         }
 
-        @Override
-        public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            if (req.isForMainFrame() && !req.getUrl().toString().startsWith(SETUP)) {
-                showSetupError("Could not reach MoveSafe at " + req.getUrl().getHost()
-                        + ". Is start.bat running on the laptop, and is the phone on the same Wi-Fi?");
-            }
+        private WebResourceResponse notFound() {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<>(),
+                    new ByteArrayInputStream("not found".getBytes(StandardCharsets.UTF_8)));
         }
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-            String host = req.getUrl().getHost();
-            String scheme = req.getUrl().getScheme();
-            if (("http".equals(scheme) || "https".equals(scheme)) && !isPrivateHost(host)) {
-                startActivity(new Intent(Intent.ACTION_VIEW, req.getUrl()));   // external links -> browser
-                return true;
-            }
-            return false;
+            Uri u = req.getUrl();
+            if (HOST.equals(u.getHost())) return false;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+            return true;                                          // external links open in the browser
         }
     }
 
-    void showSetupError(String msg) {
-        runOnUiThread(() -> {
-            web.loadUrl(SETUP + "#error=" + Uri.encode(msg));
-        });
-    }
-
-    class Chrome extends WebChromeClient {
+    // ------------------------------------------------------------------ camera, file picker, console
+    private class Chrome extends WebChromeClient {
         @Override
         public void onPermissionRequest(PermissionRequest request) {
-            runOnUiThread(() -> {
-                String host = request.getOrigin().getHost();
-                if (!isPrivateHost(host)) {
-                    request.deny();
-                    return;
-                }
+            main.post(() -> {
+                boolean wantsCamera = false;
+                for (String r : request.getResources())
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) wantsCamera = true;
+                if (!wantsCamera || !HOST.equals(request.getOrigin().getHost())) { request.deny(); return; }
                 if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                     request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
                 } else {
+                    if (pendingPermission != null) pendingPermission.deny();
                     pendingPermission = request;
                     requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
                 }
@@ -255,121 +161,157 @@ public class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = callback;
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType("video/*");
             try {
-                startActivityForResult(params.createIntent(), REQ_FILE);
+                startActivityForResult(Intent.createChooser(pick, "Choose a video"), REQ_FILE);
             } catch (Exception e) {
                 fileCallback = null;
                 return false;
             }
             return true;
         }
+
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage m) {
+            Log.d(TAG, m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+            return true;
+        }
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
-        if (code == REQ_CAMERA && pendingPermission != null) {
-            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-                pendingPermission.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-            } else {
-                pendingPermission.deny();
-                Toast.makeText(this, "Camera permission is needed for the live coach", Toast.LENGTH_LONG).show();
-            }
-            pendingPermission = null;
+        if (code != REQ_CAMERA || pendingPermission == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            pendingPermission.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        } else {
+            pendingPermission.deny();
+            Toast.makeText(this, "MoveSafe needs the camera to film your movement.", Toast.LENGTH_LONG).show();
         }
+        pendingPermission = null;
     }
 
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         if (code == REQ_FILE && fileCallback != null) {
-            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            Uri[] uris = WebChromeClient.FileChooserParams.parseResult(result, data);
+            if (uris == null && result == RESULT_OK && data != null && data.getData() != null)
+                uris = new Uri[]{data.getData()};
+            fileCallback.onReceiveValue(uris);
             fileCallback = null;
+            return;
         }
         super.onActivityResult(code, result, data);
     }
 
-    // ------------------------------------------------------------------ JavaScript bridge
-    class Bridge {
-        /** Spoken coaching cues (Android WebView has no speechSynthesis). Allowed for every page. */
+    // ------------------------------------------------------------------ bridge for the web app
+    private class Bridge {
         @JavascriptInterface
-        public void speak(String text) {
-            if (ttsReady && text != null && text.length() < 200) {
-                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue");
+        public void speak(String text, String langTag) {
+            if (!ttsReady || text == null) return;
+            Locale loc = Locale.forLanguageTag(langTag == null || langTag.isEmpty() ? "en-IN" : langTag);
+            if (tts.isLanguageAvailable(loc) >= TextToSpeech.LANG_AVAILABLE) tts.setLanguage(loc);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ms");
+        }
+
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v == null || ms <= 0) return;
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+            else v.vibrate(ms);
+        }
+
+        @JavascriptInterface
+        public void keepScreenOn(boolean on) {
+            main.post(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+
+        /** Save an export (JSON or text) into Downloads. */
+        @JavascriptInterface
+        public void saveFile(String name, String content, String mime) {
+            String safe = (name == null ? "movesafe.txt" : name).replaceAll("[^A-Za-z0-9._-]", "_");
+            byte[] bytes = (content == null ? "" : content).getBytes(StandardCharsets.UTF_8);
+            try {
+                String where;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Downloads.DISPLAY_NAME, safe);
+                    cv.put(MediaStore.Downloads.MIME_TYPE, mime == null ? "text/plain" : mime);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) throw new IOException("no download location");
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(bytes); }
+                    where = "Downloads";
+                } else {
+                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    File f = new File(dir, safe);
+                    try (OutputStream out = new FileOutputStream(f)) { out.write(bytes); }
+                    where = f.getParent();
+                }
+                final String msg = "Saved " + safe + " to " + where;
+                main.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                final String msg = "Couldn't save: " + e.getMessage();
+                main.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
             }
         }
 
         @JavascriptInterface
-        public String saved() {
-            if (!onSetupPage()) return "";
-            String s = prefs.getString("server", "");
-            return s == null ? "" : s;
+        public void share(String title, String text) {
+            main.post(() -> {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_SUBJECT, title);
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                try { startActivity(Intent.createChooser(send, title)); } catch (Exception ignored) { }
+            });
         }
 
         @JavascriptInterface
-        public void connect(String input) {
-            if (!onSetupPage()) return;
-            String url = normalise(input);
-            if (url == null) {
-                js("window.onConnectError && onConnectError('Enter the address that start.bat printed, like 192.168.1.20')");
-                return;
-            }
-            prefs.edit().putString("server", url).apply();
-            runOnUiThread(() -> web.loadUrl(url));
-        }
+        public String version() { return versionName(); }
+    }
 
-        @JavascriptInterface
-        public void forget() {
-            if (!onSetupPage()) return;
-            SharedPreferences.Editor e = prefs.edit();
-            for (String k : prefs.getAll().keySet()) e.remove(k);
-            e.apply();
-        }
+    private String versionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return ""; }
+    }
 
-        /** Look for MoveSafe (port 8777) on this phone's Wi-Fi subnet; results go to window.onScanResult. */
-        @JavascriptInterface
-        public void scan() {
-            if (!onSetupPage()) return;
-            new Thread(() -> {
-                List<String> found = Collections.synchronizedList(new ArrayList<>());
-                String base = null;
-                try {
-                    for (NetworkInterface nif : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                        if (!nif.isUp() || nif.isLoopback()) continue;
-                        for (InetAddress a : Collections.list(nif.getInetAddresses())) {
-                            if (a instanceof Inet4Address && isPrivateHost(a.getHostAddress())) {
-                                String ip = a.getHostAddress();
-                                base = ip.substring(0, ip.lastIndexOf('.') + 1);
-                                if (nif.getName().startsWith("wlan")) break;
-                            }
-                        }
-                        if (base != null && nif.getName().startsWith("wlan")) break;
-                    }
-                } catch (Exception ignored) {
-                }
-                if (base == null) {
-                    js("onScanResult([], 'Not connected to a Wi-Fi network')");
-                    return;
-                }
-                ExecutorService pool = Executors.newFixedThreadPool(48);
-                final String prefix = base;
-                for (int i = 1; i < 255; i++) {
-                    final String host = prefix + i;
-                    pool.execute(() -> {
-                        try (Socket sock = new Socket()) {
-                            sock.connect(new InetSocketAddress(host, PORT), 400);
-                            found.add(host);
-                        } catch (Exception ignored) {
-                        }
-                    });
-                }
-                pool.shutdown();
-                try {
-                    pool.awaitTermination(15, TimeUnit.SECONDS);
-                } catch (InterruptedException ignored) {
-                }
-                JSONArray arr = new JSONArray();
-                for (String h : found) arr.put(h);
-                js("onScanResult(" + arr + ", " + org.json.JSONObject.quote(prefix + "x") + ")");
-            }).start();
-        }
+    // ------------------------------------------------------------------ lifecycle
+    @Override
+    public void onBackPressed() {
+        // The web app closes sheets and screens first and answers false when there is nothing left to close.
+        web.evaluateJavascript("window.msBack ? window.msBack() : false", value -> {
+            if (!"true".equals(value)) finish();
+        });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (tts != null) tts.stop();
+        web.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        web.destroy();
+        super.onDestroy();
     }
 }

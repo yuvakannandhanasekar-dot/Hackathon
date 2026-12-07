@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>MoveSafe engine parity</title>
+<style>body{font:14px/1.5 ui-monospace,Consolas,monospace;padding:16px}.f{color:#b3261e}.o{color:#0e7c66}</style></head>
+<body><h1>JS engine vs Python reports</h1><pre id="out">running...</pre>
+<script type="module">
+// Parity test: the JS engine against the Python reports exported by export_data.py --tests.
+// Not packaged into the APK.
+import * as E from "./js/engine.js";
+const load = (f) => fetch(`data/${f}`).then((r) => r.json());
+const [cfg, tx, cases] = await Promise.all([load("config.json"), load("texts.json"), load("test_cases.json")]);
+E.setData(cfg, tx);
+const lines = []; let fails = 0;
+for (const c of cases) {
+  const t0 = performance.now();
+  let res;
+  try { res = E.analyseLandmarks(c.lm, c.lm.map(() => true), c.fps, c.aspect); }
+  catch (e) { res = { status: "error " + e.message }; }
+  const ms = performance.now() - t0, r = res.report || {}, x = c.expect;
+  const ids = (a) => (a || []).map((f) => `${f.id}:${f.side}`).sort().join(",");
+  const probs = [];
+  if (res.status !== x.status) probs.push(`status ${res.status}≠${x.status}`);
+  for (const k of ["movement", "view", "n_reps", "risk_level"]) if (r[k] !== x[k]) probs.push(`${k} ${r[k]}≠${x[k]}`);
+  if (!(Math.abs(r.score - x.score) <= 0.01)) probs.push(`score ${r.score}≠${x.score}`);
+  if (!(Math.abs(r.confidence - x.confidence) <= 0.01)) probs.push(`conf ${r.confidence}≠${x.confidence}`);
+  if (ids(r.flags) !== x.flags.join(",")) probs.push(`flags [${ids(r.flags)}]≠[${x.flags}]`);
+  if (ids(r.occasional) !== x.occasional.join(",")) probs.push(`occasional [${ids(r.occasional)}]≠[${x.occasional}]`);
+  if ((r.cadence_spm ?? null) !== (x.cadence_spm ?? null) && !(Math.abs(r.cadence_spm - x.cadence_spm) <= 0.5)) probs.push(`cadence ${r.cadence_spm}≠${x.cadence_spm}`);
+  fails += probs.length ? 1 : 0;
+  lines.push(`<span class="${probs.length ? "f" : "o"}">${probs.length ? "FAIL" : "ok  "}</span> ${c.name.padEnd(22)} ${r.risk_level} ${r.score} (py ${x.score}) ${ms.toFixed(0)} ms ${probs.join("; ")}`);
+}
+lines.push(fails ? `<b class="f">${fails} case(s) differ</b>` : `<b class="o">all ${cases.length} cases match Python</b>`);
+document.getElementById("out").innerHTML = lines.join("\n");
+window.PARITY = { fails, n: cases.length };
+</script></body></html>
